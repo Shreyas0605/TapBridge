@@ -38,12 +38,23 @@ const until = async <T>(f: () => T | Promise<T>, ms: number, what: string): Prom
     if (v) return v;
     if (Date.now() > end) {
       shot('stuck');
+      describe();
       throw new Error('timed out: ' + what);
     }
     await sleep(400);
   }
 };
 
+/** Prints what is on the screen, for reading in the build log. */
+const describe = () => {
+  try {
+    console.log('ON SCREEN\n' + nodes().filter((n) => n.text || n.desc).map((n) => `  ${n.text || n.desc}  @${n.x},${n.y}`).join('\n'));
+    console.log('IN FRONT ' + sh('dumpsys window | grep -E "mCurrentFocus|imeInputTarget|mImeShowing"'));
+    console.log('LOG\n' + sh('logcat -d -v brief *:E ReactNativeJS:V | tail -60'));
+  } catch (e) {
+    console.log(String(e));
+  }
+};
 const nodes = () => {
   sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1');
   const xml = sh('cat /sdcard/ui.xml');

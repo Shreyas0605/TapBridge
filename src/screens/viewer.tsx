@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { BackHandler, GestureResponderEvent, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { BackHandler, GestureResponderEvent, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { app } from '../state/app';
@@ -40,7 +40,7 @@ export function Viewer() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: '#000', paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#000', paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
       <Screen pointing={pointing} />
       {s.state === 'reconnecting' && <Note text={t('again')} />}
       {s.state === 'live' && s.info && !s.info.control && <Note text={t('noTap')} />}

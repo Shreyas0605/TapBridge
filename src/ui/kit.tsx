@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import qrcode from 'qrcode-generator';
@@ -75,7 +75,8 @@ export const IconButton = (p: { icon: IconName; label: string; onPress: () => vo
 export function Page(p: { top?: React.ReactNode; children: React.ReactNode; bottom?: React.ReactNode; center?: boolean }) {
   const i = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
+    // Android draws apps behind the keyboard now, so pages have to make room for it themselves.
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg, paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
       {p.top && <View style={st.top}>{p.top}</View>}
       <ScrollView
         style={{ flex: 1 }}
@@ -85,7 +86,7 @@ export function Page(p: { top?: React.ReactNode; children: React.ReactNode; bott
         {p.children}
       </ScrollView>
       {p.bottom && <View style={[st.col, { gap: 10, paddingBottom: Math.max(i.bottom, 20) }]}>{p.bottom}</View>}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

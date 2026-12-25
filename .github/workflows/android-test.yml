@@ -2,7 +2,7 @@ name: Try the APK on an emulator
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'try/**']
     paths: ['src/**', 'modules/**', 'e2e/**', 'plugins/**', 'app*', 'package*.json', '.github/workflows/android-test.yml']
   workflow_dispatch:
 
