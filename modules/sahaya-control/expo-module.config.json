@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["SahayaControlModule"]
+  },
+  "android": {
+    "modules": ["app.sahaya.control.SahayaControlModule"]
+  }
+}

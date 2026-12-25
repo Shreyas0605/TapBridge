@@ -1,6 +1,5 @@
 {
   "extends": "expo/tsconfig.base",
-  "compilerOptions": {
-    "strict": true
-  }
+  "compilerOptions": { "strict": true, "skipLibCheck": true, "types": ["node"] },
+  "include": ["App.tsx", "index.ts", "src", "modules", "test", "vitest.config.mts", "e2e"]
 }

@@ -1,0 +1,60 @@
+# Sahaya
+
+See and use a family member's Android phone, or a Windows PC, from your own Android phone or iPhone. Sahaya means "help" in Kannada, Telugu and Hindi.
+
+| Helper's phone | Can fully control |
+|---|---|
+| Android | Android phones, Windows PCs |
+| iPhone | Android phones, Windows PCs |
+
+iPhones cannot be controlled by any app, because Apple does not allow it. Use screen sharing in FaceTime for that.
+
+## Download
+
+Every push builds the apps. Get them from [Releases](../../releases/latest), or from the latest run under **Actions**.
+
+- `Sahaya.apk` for Android
+- `Sahaya.ipa` for iPhone. It is unsigned, so install it with Sideloadly or AltStore and your own Apple ID.
+- `Sahaya-Setup.exe` for Windows, or `Sahaya-Portable.exe` to run without installing
+
+## First time, with both devices next to each other
+
+1. On your parent's phone, open Sahaya, choose **I need help**, and follow the three steps.
+2. On your phone, open Sahaya, choose **I help others**, press **Add**, and scan the code on their phone.
+3. On their phone, press **Yes, add**.
+
+Google Play Protect in India can block apps like this when they are downloaded from a browser or WhatsApp, because they use Accessibility. Installing from a computer should work: turn on USB debugging on the phone, connect it, and run `adb install Sahaya.apk`. Turn USB debugging off again afterwards.
+
+## Every time after that
+
+1. They open Sahaya. If it is closed, press **Connect** and then **Send link on WhatsApp**. The link opens the app.
+2. They press **Allow**, then confirm Android's own question.
+3. A banner with **Stop** stays on their screen until you are done.
+
+## How it keeps people safe
+
+- Only devices paired by scanning the code can ask, and the owner allows every session. On a Windows PC the owner can choose to always allow their own phone.
+- The WhatsApp link holds no access. It only opens the app.
+- The picture, voice and taps go directly between the two devices, encrypted. Three free public servers (HiveMQ, EMQX, Mosquitto) pass the first few notes that set up the connection, and those are encrypted too.
+- Stop works on the device itself, at once, even if the network is down.
+
+## If two devices cannot reach each other
+
+Some networks, often college Wi-Fi, block direct connections. Move one phone to mobile data. If that is not possible, put the address of a TURN server under Settings.
+
+## For developers
+
+```
+npm ci && npm ci --prefix desktop
+npm run check                       # types and tests
+npx expo prebuild                   # creates android/ and ios/
+npm start --prefix desktop          # the Windows app
+```
+
+- `src/core` pairing, encryption, connection and touch handling, shared by all apps
+- `modules/sahaya-control` the Android accessibility service and banner
+- `desktop` the Windows app
+- `docs` the page behind the WhatsApp link
+- `e2e` drives the real APK on an emulator
+
+To sign the APK with your own key, add the secrets `SAHAYA_KEYSTORE_BASE64` and `SAHAYA_KEYSTORE_PASSWORD` (key alias `sahaya`).

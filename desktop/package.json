@@ -1,0 +1,61 @@
+{
+  "name": "sahaya-desktop",
+  "productName": "Sahaya",
+  "version": "1.0.0",
+  "description": "Lets a phone you choose see and use this PC",
+  "author": "Shreyas",
+  "main": "out/main.cjs",
+  "private": true,
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "start": "npm run bundle && electron .",
+    "dist": "npm run bundle && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "app.sahaya.desktop",
+    "files": [
+      "out/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Sahaya-Setup.exe",
+      "deleteAppDataOnUninstall": true
+    },
+    "portable": {
+      "artifactName": "Sahaya-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  }
+}

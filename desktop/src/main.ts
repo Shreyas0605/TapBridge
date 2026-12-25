@@ -1,0 +1,147 @@
+import { app, BrowserWindow, desktopCapturer, ipcMain, Menu, nativeImage, safeStorage, screen, session, Tray } from 'electron';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import path from 'node:path';
+import { parseCommand } from '../../src/core/commands';
+import { perform, releaseAll } from './input';
+
+let win: BrowserWindow | null = null;
+let banner: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let active = false;
+let quitting = false;
+
+const file = () => path.join(app.getPath('userData'), 'sahaya.dat');
+const icon = () => nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'));
+const web = { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false };
+
+function show() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function createWindow(hidden: boolean) {
+  win = new BrowserWindow({
+    width: 440, height: 720, minWidth: 380, minHeight: 560, show: !hidden, title: 'Sahaya', icon: icon(),
+    backgroundColor: '#101312', autoHideMenuBar: true,
+    // The connection lives in this window, so it must keep running while hidden.
+    webPreferences: { ...web, backgroundThrottling: false },
+  });
+  win.setMenu(null);
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    win?.hide();
+  });
+}
+
+function showBanner(labels: unknown) {
+  closeBanner();
+  const w = 340;
+  const area = screen.getPrimaryDisplay().workArea;
+  banner = new BrowserWindow({
+    width: w, height: 60, x: Math.round(area.x + (area.width - w) / 2), y: area.y + 8,
+    frame: false, transparent: true, resizable: false, skipTaskbar: true, focusable: false, alwaysOnTop: true,
+    maximizable: false, minimizable: false, fullscreenable: false, hasShadow: false, webPreferences: web,
+  });
+  banner.setAlwaysOnTop(true, 'screen-saver');
+  banner.loadFile(path.join(__dirname, 'banner.html'));
+  banner.webContents.once('did-finish-load', () => banner?.webContents.send('labels', labels));
+}
+function closeBanner() {
+  banner?.destroy();
+  banner = null;
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', show);
+  app.on('before-quit', () => (quitting = true));
+  app.on('window-all-closed', () => {});
+
+  app.whenReady().then(() => {
+    const own = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => e.sender === win?.webContents;
+
+    session.defaultSession.setDisplayMediaRequestHandler((_req, done) => {
+      const id = String(screen.getPrimaryDisplay().id);
+      desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then((all) => {
+        const video = all.find((s) => s.display_id === id) ?? all[0];
+        if (video && active) done({ video });
+        else done({});
+      }, () => done({}));
+    });
+    session.defaultSession.setPermissionRequestHandler((wc, what, done) =>
+      done(wc === win?.webContents && (what === 'media' || what === 'display-capture'))
+    );
+
+    ipcMain.handle('load', (e) => {
+      if (!own(e)) return null;
+      const s = screen.getPrimaryDisplay().size;
+      let saved = null;
+      try {
+        if (existsSync(file())) {
+          const raw = readFileSync(file());
+          saved = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8'));
+        }
+      } catch {}
+      return { saved, name: hostname(), locale: app.getLocale(), screen: { w: s.width, h: s.height }, login: app.getLoginItemSettings().openAtLogin };
+    });
+    ipcMain.on('save', (e, v) => {
+      if (!own(e)) return;
+      const text = JSON.stringify(v);
+      writeFileSync(file(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text);
+    });
+    ipcMain.on('begin', (e, labels) => {
+      if (!own(e)) return;
+      active = true;
+      showBanner(labels);
+    });
+    ipcMain.on('share', (e) => {
+      if (own(e) && active) win?.webContents.executeJavaScript('void window.shareScreen()', true).catch(() => {});
+    });
+    ipcMain.on('finish', (e) => {
+      if (!own(e)) return;
+      if (active) releaseAll();
+      active = false;
+      closeBanner();
+    });
+    ipcMain.on('run', (e, raw) => {
+      if (!own(e) || !active) return;
+      const c = parseCommand(raw);
+      if (c) perform(c);
+    });
+    ipcMain.on('show', (e) => own(e) && show());
+    ipcMain.on('hide', (e) => own(e) && win?.hide());
+    ipcMain.on('login', (e, on) => own(e) && app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }));
+    ipcMain.on('stop', () => {
+      // Control is cut here first, then the window tidies up.
+      active = false;
+      releaseAll();
+      closeBanner();
+      win?.webContents.send('stop');
+    });
+    const resized = () => {
+      const s = screen.getPrimaryDisplay().size;
+      win?.webContents.send('screen', { w: s.width, h: s.height });
+    };
+    screen.on('display-metrics-changed', resized);
+    screen.on('display-added', resized);
+    screen.on('display-removed', resized);
+
+    createWindow(process.argv.includes('--hidden'));
+    tray = new Tray(icon().resize({ width: 16, height: 16 }));
+    tray.setToolTip('Sahaya');
+    tray.on('click', show);
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Open Sahaya', click: show },
+        { label: 'Quit', click: () => ((quitting = true), app.quit()) },
+      ])
+    );
+  });
+}

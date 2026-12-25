@@ -1,0 +1,119 @@
+name: Build apps
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm ci --prefix desktop --ignore-scripts
+      - run: npm run check
+
+  android:
+    name: Android APK
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY: ${{ secrets.SAHAYA_KEYSTORE_BASE64 }}
+      SAHAYA_KEYSTORE_PASSWORD: ${{ secrets.SAHAYA_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Use the signing key when there is one
+        if: env.SIGNING_KEY != ''
+        run: |
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/sahaya.jks"
+          echo "SAHAYA_KEYSTORE=$RUNNER_TEMP/sahaya.jks" >> "$GITHUB_ENV"
+      - run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk Sahaya.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Sahaya-Android-APK, path: Sahaya.apk, if-no-files-found: error }
+
+  ios:
+    name: iPhone IPA
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Sahaya.xcworkspace -scheme Sahaya -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' COMPILER_INDEX_STORE_ENABLE=NO build \
+            | tee xcode.log | grep -E '^(\*\*|error:|.*: error:|▸)' || { tail -80 xcode.log; exit 1; }
+      - name: Pack the IPA
+        run: |
+          mkdir Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/Sahaya.app Payload/
+          test -f Payload/Sahaya.app/main.jsbundle
+          zip -qry Sahaya.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: Sahaya-iPhone-IPA, path: Sahaya.ipa, if-no-files-found: error }
+
+  windows:
+    name: Windows EXE
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm ci
+        working-directory: desktop
+      - name: Move the real mouse and type into a real window
+        run: node test-windows.mjs
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with: { name: Sahaya-Windows-EXE, path: 'desktop/dist/Sahaya-*.exe', if-no-files-found: error }
+
+  release:
+    name: Publish downloads
+    needs: [android, ios, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: files }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${GITHUB_RUN_NUMBER}" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Sahaya 1.0.${GITHUB_RUN_NUMBER}" --notes "Android: Sahaya.apk. iPhone: Sahaya.ipa (unsigned, needs Sideloadly or AltStore). Windows: Sahaya-Setup.exe."
