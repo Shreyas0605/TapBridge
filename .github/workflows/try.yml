@@ -26,7 +26,7 @@ jobs:
   iphone:
     if: github.ref != 'refs/heads/try/relays'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       EXPO_NO_TELEMETRY: '1'
       EXPO_PUBLIC_RELAYS: ws://127.0.0.1:8899
@@ -57,16 +57,22 @@ jobs:
           ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,v])=>v).filter(x=>/^iPhone 1[5-9]( Pro)?$/.test(x.name)||/^iPhone/.test(x.name));console.log(a[0].udid)")
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/sim/Build/Products/Release-iphonesimulator/TapBridge.app
+      - name: Let the test tool start once, which is slow on a fresh Mac
+        run: |
+          mkdir -p e2e-output
+          printf 'appId: app.tapbridge.help\n---\n- launchApp\n' > e2e-output/warm-up.yaml
+          maestro test e2e-output/warm-up.yaml || { sleep 20; maestro test e2e-output/warm-up.yaml; }
+        env: { MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_DRIVER_STARTUP_TIMEOUT: '900000' }
       - run: npx vitest run --config vitest.e2e.config.mts e2e/iphone
-        env: { MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000' }
+        env: { MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_DRIVER_STARTUP_TIMEOUT: '900000' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone-pictures, path: e2e-output }
 
   emulator:
-    if: github.ref != 'refs/heads/try/relays'
+    if: github.ref != 'refs/heads/try/relays' && github.ref != 'refs/heads/try/iphone'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       EXPO_NO_TELEMETRY: '1'
       TAPBRIDGE_TEST: '1'

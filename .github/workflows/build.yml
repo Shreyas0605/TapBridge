@@ -3,7 +3,7 @@ name: Build apps
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**.md']
+    paths-ignore: ['docs/**', '**.md', 'e2e/**', '.github/workflows/try.yml']
   workflow_dispatch:
 
 permissions:

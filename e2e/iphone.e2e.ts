@@ -31,11 +31,11 @@ const maestro = (name: string, steps: string) => {
   const file = `${OUT}/${name}.yaml`;
   writeFileSync(file, `appId: ${APP}\n---\n${steps}`);
   try {
-    execFileSync('maestro', ['test', file], { stdio: 'pipe', timeout: 240_000 });
+    execFileSync('maestro', ['test', file], { stdio: 'pipe', timeout: 1_000_000 });
   } catch (e: any) {
     let seen = '';
     try {
-      seen = execFileSync('maestro', ['hierarchy'], { stdio: 'pipe', timeout: 60_000 }).toString();
+      seen = execFileSync('maestro', ['hierarchy'], { stdio: 'pipe', timeout: 300_000 }).toString();
     } catch {}
     const words = [...seen.matchAll(/"(?:accessibilityText|text)"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
     throw new Error(`${name}: ${e.stdout}\n${e.stderr}\nON SCREEN: ${words.join(' | ')}`);
