@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sahaya</title>
+    <meta name="description" content="Open Sahaya so someone you trust can help you on your phone." />
+    <meta property="og:title" content="Sahaya" />
+    <meta property="og:description" content="Open Sahaya to get help on your phone." />
+    <meta name="theme-color" content="#101312" />
+    <link rel="icon" href="icon.png" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100dvh; background: #101312; color: #f4f6f2; font: 18px/1.6 system-ui, 'Noto Sans Kannada', 'Noto Sans Telugu', 'Noto Sans Devanagari', sans-serif; }
+      main { min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: 28px 24px; display: flex; flex-direction: column; gap: 20px; }
+      nav { display: flex; gap: 8px; flex-wrap: wrap; }
+      nav button { font: inherit; font-size: 16px; color: inherit; background: #1a1f1d; border: 0; border-radius: 24px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
+      nav button[aria-pressed='true'] { background: #f4f6f2; color: #101312; }
+      h1 { font-size: 30px; line-height: 1.35; margin: 24px 0 0; text-wrap: balance; }
+      h2 { font-size: 20px; margin: 16px 0 0; }
+      p, li { color: #a6b0aa; margin: 0; }
+      ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+      a.big { display: block; text-align: center; text-decoration: none; font-weight: 700; font-size: 21px; border-radius: 14px; padding: 18px; background: #ffb627; color: #1a1300; }
+      a.quiet { background: #2c3330; color: #f4f6f2; font-size: 18px; padding: 14px; }
+      a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+      a.text { color: #ffb627; }
+      .safe { border-top: 1px solid #2c3330; padding-top: 18px; margin-top: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Language"></nav>
+      <h1 data-t="title"></h1>
+      <p data-t="sub"></p>
+      <a class="big" id="open" href="sahaya://open" data-t="open"></a>
+      <h2 data-t="no"></h2>
+      <a class="big quiet" href="https://github.com/Shreyas0605/sahaya/releases/latest/download/Sahaya.apk" data-t="get"></a>
+      <p data-t="blocked"></p>
+      <p><a class="text" href="https://github.com/Shreyas0605/sahaya/releases/latest" data-t="more"></a></p>
+      <p class="safe" data-t="safe"></p>
+    </main>
+    <script>
+      const W = {
+        kn: { n: 'ಕನ್ನಡ', title: 'ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಸಹಾಯ ಪಡೆಯಿರಿ', sub: 'ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ. ಆ್ಯಪ್ ತೆರೆದ ಮೇಲೆ “ಅನುಮತಿಸಿ” ಒತ್ತಿ.', open: 'Sahaya ತೆರೆಯಿರಿ', no: 'ಆ್ಯಪ್ ಇನ್ನೂ ಇಲ್ಲವೇ?', get: 'Android ಗೆ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ', blocked: 'ಫೋನ್ ಇದನ್ನು ತಡೆದರೆ, ನಿಮ್ಮ ಸಹಾಯಕರು ನೇರವಾಗಿ ಬಂದು ಹಾಕಿಕೊಡಬೇಕು. ಫೋನ್ ರಕ್ಷಣೆಯನ್ನು ಆಫ್ ಮಾಡಬೇಡಿ.', more: 'iPhone ಮತ್ತು Windows', safe: 'ನಿಮಗೆ ಗೊತ್ತಿಲ್ಲದವರು ಈ ಲಿಂಕ್ ಕಳುಹಿಸಿದ್ದರೆ, ಅಥವಾ ಬ್ಯಾಂಕ್, ಪೊಲೀಸ್ ಎಂದು ಹೇಳಿ ಯಾರಾದರೂ ಕರೆ ಮಾಡುತ್ತಿದ್ದರೆ, ಈ ಪುಟ ಮುಚ್ಚಿ.' },
+        te: { n: 'తెలుగు', title: 'మీ ఫోన్‌లో సహాయం పొందండి', sub: 'కింది బటన్ నొక్కండి. యాప్ తెరిచాక “అనుమతించండి” నొక్కండి.', open: 'Sahaya తెరవండి', no: 'యాప్ ఇంకా లేదా?', get: 'Android కోసం డౌన్‌లోడ్ చేయండి', blocked: 'ఫోన్ దీన్ని అడ్డుకుంటే, మీ సహాయకుడు స్వయంగా వచ్చి పెట్టాలి. ఫోన్ రక్షణను ఆఫ్ చేయవద్దు.', more: 'iPhone, Windows', safe: 'మీకు తెలియని వారు ఈ లింక్ పంపితే, లేదా బ్యాంక్, పోలీస్ అని చెప్పి ఎవరైనా ఫోన్ చేస్తుంటే, ఈ పేజీని మూసివేయండి.' },
+        hi: { n: 'हिन्दी', title: 'अपने फ़ोन पर मदद लें', sub: 'नीचे का बटन दबाएँ। ऐप खुलने पर “अनुमति दें” दबाएँ।', open: 'Sahaya खोलें', no: 'ऐप अभी नहीं है?', get: 'Android के लिए डाउनलोड करें', blocked: 'अगर फ़ोन इसे रोके, तो आपके सहायक को खुद आकर इसे डालना होगा। फ़ोन की सुरक्षा बंद न करें।', more: 'iPhone और Windows', safe: 'अगर यह लिंक किसी अनजान ने भेजा है, या कोई बैंक या पुलिस बनकर फ़ोन कर रहा है, तो यह पेज बंद कर दें।' },
+        en: { n: 'English', title: 'Get help on your phone', sub: 'Press the button below. When the app opens, press Allow.', open: 'Open Sahaya', no: 'Don’t have the app yet?', get: 'Download for Android', blocked: 'If the phone blocks it, your helper has to install it for you in person. Please don’t switch off your phone’s protection.', more: 'iPhone and Windows', safe: 'If someone you don’t know sent you this link, or someone is calling you as a bank or the police, close this page.' },
+      };
+      const asked = new URLSearchParams(location.search).get('l') || navigator.language.slice(0, 2);
+      const nav = document.querySelector('nav');
+      function set(l) {
+        document.documentElement.lang = l;
+        document.querySelectorAll('[data-t]').forEach((e) => (e.textContent = W[l][e.dataset.t]));
+        nav.replaceChildren(...Object.keys(W).map((k) => {
+          const b = document.createElement('button');
+          b.textContent = W[k].n;
+          b.setAttribute('aria-pressed', k === l);
+          b.onclick = () => set(k);
+          return b;
+        }));
+      }
+      set(W[asked] ? asked : 'en');
+      // Chrome on Android opens apps through an intent link.
+      if (/Android/.test(navigator.userAgent)) {
+        document.getElementById('open').href = 'intent://open#Intent;scheme=sahaya;package=app.sahaya.help;end';
+      }
+    </script>
+  </body>
+</html>
