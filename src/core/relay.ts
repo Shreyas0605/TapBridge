@@ -10,7 +10,6 @@ import { newId } from './crypto';
 export const PUBLIC_RELAYS = [
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
-  'wss://mqtt.eclipseprojects.io/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
 ];
 

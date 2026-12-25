@@ -35,7 +35,7 @@ Google Play Protect in India can block apps like this when they are downloaded f
 
 - Only devices paired by scanning the code can ask, and the owner allows every session. On a Windows PC the owner can choose to always allow their own phone.
 - The WhatsApp link holds no access. It only opens the app.
-- The picture, voice and taps go directly between the two devices, encrypted. Three free public servers (HiveMQ, EMQX, Mosquitto) pass the first few notes that set up the connection, and those are encrypted too.
+- The picture, voice and taps go directly between the two devices, encrypted. Free public servers (HiveMQ and EMQX, with Mosquitto as a spare) pass the first few notes that set up the connection, and those are encrypted too.
 - Stop works on the device itself, at once, even if the network is down.
 
 ## If two devices cannot reach each other
