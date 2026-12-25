@@ -20,7 +20,7 @@ nacl.setPRNG((out, n) => {
 });
 
 /** The page the WhatsApp link opens. It has nothing secret in it: it only opens the app. */
-export const LINK_PAGE = 'https://shreyas0605.github.io/tapbridge/';
+export const LINK_PAGE = 'https://shreyas0605.github.io/TapBridge/';
 
 export interface Turn {
   url: string;
