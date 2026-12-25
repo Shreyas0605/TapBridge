@@ -27,6 +27,8 @@ export interface HomeDeps {
 }
 
 const OFFER_EVERY = 3_000;
+/** The helper may still be in WhatsApp when Allow is pressed, so wait for them to come back. */
+const ANSWER_MS = 150_000;
 const CONNECT_MS = 45_000;
 const LOST_MS = 45_000;
 const ASK_MS = 90_000;
@@ -57,6 +59,7 @@ export class Home {
   private gatherBy = 0;
   private offeredAt = 0;
   private answered = 0;
+  private answeredAt = 0;
   private since = 0;
   private heardAsk = 0;
   private restartedAt = 0;
@@ -126,6 +129,7 @@ export class Home {
       if (this.who.always) this.accept();
     } else if (n.k === 'answer' && mine && this.pc && n.n === this.round && this.answered !== n.n) {
       this.answered = n.n;
+      this.answeredAt = this.relay.now();
       const pc = this.pc;
       Promise.resolve(pc.setRemoteDescription({ type: 'answer', sdp: String(n.sdp) }))
         .then(() => this.tune(pc))
@@ -215,7 +219,10 @@ export class Home {
     } else if (this.offer && this.answered !== this.round && now - this.offeredAt >= OFFER_EVERY) {
       this.sendOffer();
     }
-    if (this.state === 'connecting' && now - this.since > CONNECT_MS) return this.end('noroute');
+    if (this.state === 'connecting') {
+      const late = this.answered === this.round ? now - this.answeredAt > CONNECT_MS : now - this.since > ANSWER_MS;
+      if (late) return this.end('noroute');
+    }
     if (this.state === 'reconnecting') {
       if (isUp(this.pc)) return this.link();
       const down = now - this.since;

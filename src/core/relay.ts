@@ -43,6 +43,8 @@ const packet = (head: number, ...body: Uint8Array[]) => {
 const PING_MS = 25_000;
 const DEAD_MS = 60_000;
 const DIAL_MS = 12_000;
+/** After the app was in the background, how long an old line gets to prove it still works. */
+const PROBE_MS = 3_000;
 
 class Line {
   up = false;
@@ -52,6 +54,7 @@ class Line {
   private pinged = 0;
   private dialed = 0;
   private wait = 0;
+  private probed = 0;
   private nextId = 1;
 
   constructor(
@@ -62,6 +65,7 @@ class Line {
 
   dial(now: number) {
     this.drop();
+    this.probed = 0;
     this.dialed = now;
     let s: SocketLike;
     try {
@@ -111,7 +115,8 @@ class Line {
 
   tick(now: number) {
     if (this.up) {
-      if (now - this.heard > DEAD_MS) this.dial(now);
+      const silent = this.probed > 0 && this.heard < this.probed && now - this.probed > PROBE_MS;
+      if (silent || now - this.heard > DEAD_MS) this.dial(now);
       else if (now - this.pinged > PING_MS) {
         this.pinged = now;
         this.write(Uint8Array.of(0xc0, 0));
@@ -120,6 +125,16 @@ class Line {
       this.wait = Math.min(15_000, Math.max(1_000, this.wait * 2));
       this.dial(now);
     }
+  }
+
+  /**
+   * Phones freeze apps in the background and often drop their connections without
+   * saying so. Reconnect if the line is down, otherwise make it answer quickly.
+   */
+  wake(now: number) {
+    if (!this.up) return this.dial(now);
+    this.probed = this.pinged = now;
+    this.write(Uint8Array.of(0xc0, 0));
   }
 
   subscribe(topic: string) {
@@ -210,9 +225,9 @@ export class Relay {
     this.lines.forEach((l) => l.drop());
   }
 
-  /** Reconnects straight away, for when the app comes back to the front. */
+  /** For when the app comes back to the front. */
   wake() {
-    if (this.running) this.lines.forEach((l) => !l.up && l.dial(this.now()));
+    if (this.running) this.lines.forEach((l) => l.wake(this.now()));
   }
 
   tick() {

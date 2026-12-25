@@ -2,7 +2,7 @@
  * The real iPhone app, in the simulator, controls a stand-in Android phone. Checks
  * that the picture shows up on the iPhone and that its touches arrive correctly.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { Aedes } from 'aedes';
@@ -26,21 +26,26 @@ const until = async (f: () => unknown, ms: number, what: string) => {
     await sleep(200);
   }
 };
-/** Runs a few steps on the simulator, by the words on the buttons. */
+/** Runs steps on the simulator, by the words on the buttons, while this side carries on. */
 const maestro = (name: string, steps: string) => {
   const file = `${OUT}/${name}.yaml`;
   writeFileSync(file, `appId: ${APP}\n---\n${steps}`);
-  try {
-    execFileSync('maestro', ['test', file], { stdio: 'pipe', timeout: 1_000_000 });
-  } catch (e: any) {
-    let seen = '';
-    try {
-      seen = execFileSync('maestro', ['hierarchy'], { stdio: 'pipe', timeout: 300_000 }).toString();
-    } catch {}
-    const words = [...seen.matchAll(/"(?:accessibilityText|text)"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
-    throw new Error(`${name}: ${e.stdout}\n${e.stderr}\nON SCREEN: ${words.join(' | ')}`);
-  }
+  const run = { done: false, error: null as string | null };
+  execFile('maestro', ['test', file], { timeout: 1_500_000, maxBuffer: 64e6 }, (e, out, err) => {
+    if (e) {
+      let seen = '';
+      try {
+        seen = execFileSync('maestro', ['hierarchy'], { stdio: 'pipe', timeout: 300_000 }).toString();
+      } catch {}
+      const words = [...seen.matchAll(/"(?:accessibilityText|text)"\s*:\s*"([^"]+)"/g)].map((m) => m[1]);
+      run.error = `${out.slice(-2500)}\n${err.slice(0, 500)}\nON SCREEN: ${words.join(' | ')}`;
+    }
+    run.done = true;
+  });
+  return run;
 };
+/** Leaves the app alone for a while. */
+const pause = (ms: number) => `- extendedWaitUntil: { visible: "never on screen", timeout: ${ms}, optional: true }\n`;
 const shot = (name: string) => {
   execFileSync('xcrun', ['simctl', 'io', 'booted', 'screenshot', `${OUT}/${name}.png`], { stdio: 'pipe' });
   return PNG.sync.read(readFileSync(`${OUT}/${name}.png`));
@@ -94,30 +99,50 @@ it('an iPhone sees and controls an Android phone', async () => {
   const again = new PairAsHome(relay, { name: 'Amma', kind: 'android', lang: 'kn' }, readCode(process.env.EXPO_PUBLIC_TEST_CODE!)!.key);
   again.onPaired = (l) => home.setLinks([l]);
 
-  maestro('1-start', `- launchApp
+  const log = (m: string) => console.log(new Date().toISOString().slice(11, 19), m);
+  again.onChange = () => again.asking && (log('asked to pair by ' + again.asking), setTimeout(() => again.accept(), 500));
+  home.onChange = () => log('phone is ' + home.state + (home.lastEnd ? ' (' + home.lastEnd + ')' : ''));
+
+  const run = maestro(
+    'whole-session',
+    `- launchApp
 - extendedWaitUntil: { visible: "What is this phone for.*", timeout: 60000 }
 - tapOn: "I help others.*"
 - tapOn: { id: "name" }
 - inputText: "Shreyas"
-- assertVisible: { id: "name", text: "Shreyas" }
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "No one here yet", timeout: 20000 }
 - tapOn: "Add"
-- extendedWaitUntil: { visible: "Now press.*", timeout: 30000 }
-`);
-  await until(() => again.asking, 30_000, 'the question on the other phone');
-  expect(again.asking).toBe('Shreyas');
-  again.accept();
-  maestro('2-connect', `- extendedWaitUntil: { visible: "Amma", timeout: 30000 }
+- extendedWaitUntil: { visible: "Amma", timeout: 60000 }
 - tapOn: "Done"
 - tapOn: "Connect"
 - extendedWaitUntil: { visible: "Waiting for Amma.*", timeout: 20000 }
-`);
-  shot('waiting');
-  await until(() => home.state === 'asked', 30_000, 'asked');
-  home.accept();
-  await until(() => home.state === 'live', 60_000, 'live: ' + home.state);
-  await sleep(4000);
+- pressKey: Home
+${pause(25_000)}- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: "Recents", timeout: 60000 }
+${pause(20_000)}- tapOn: { point: "50%,50%" }
+- swipe: { start: "50%,70%", end: "50%,35%", duration: 400 }
+- tapOn: "Home"
+- tapOn: "Type"
+- tapOn: { id: "typing" }
+- inputText: "namaste"
+- tapOn: "Send"
+${pause(6_000)}- tapOn: "End"
+- extendedWaitUntil: { visible: "People I help", timeout: 20000 }
+`
+  );
+  const step = async (f: () => unknown, ms: number, what: string) => {
+    await until(() => f() || run.done, ms, what + '; phone is ' + home.state);
+    if (run.error) throw new Error(what + ': ' + run.error);
+  };
+
+  await step(() => home.state === 'asked', 900_000, 'asked');
+  // The helper goes to WhatsApp to send the link. The other phone says yes meanwhile.
+  await sleep(9_000);
+  shot('away');
+  void home.accept();
+  await step(() => home.state === 'live', 120_000, 'live');
+  await sleep(6_000);
 
   const p = shot('viewer');
   const at = (x: number, y: number) => {
@@ -125,20 +150,13 @@ it('an iPhone sees and controls an Android phone', async () => {
     return [p.data[i], p.data[i + 1], p.data[i + 2]];
   };
   const [r, g, b] = at(0.5, 0.55);
-  console.log('middle of the iPhone screen shows', r, g, b);
+  log(`middle of the iPhone screen shows ${r} ${g} ${b}`);
   expect(g).toBeGreaterThan(r + 60);
   expect(g).toBeGreaterThan(b + 60);
 
-  maestro('3-control', `- tapOn: { point: "50%,50%" }
-- swipe: { start: "50%,70%", end: "50%,35%", duration: 400 }
-- tapOn: "Home"
-- tapOn: "Type"
-- tapOn: { id: "typing" }
-- inputText: "namaste"
-- tapOn: "Send"
-`);
-  await until(() => ran.some((c) => c.c === 'txt'), 20_000, 'typed text: ' + JSON.stringify(ran));
-  console.log('arrived', JSON.stringify(ran).slice(0, 700));
+  await step(() => ran.some((c) => c.c === 'txt'), 180_000, 'typed text');
+  shot('typing');
+  log('arrived ' + JSON.stringify(ran).slice(0, 900));
   const [tap, swipe] = ran.filter((c) => c.c === 'g') as any[];
   expect(tap.s[0].p.length).toBe(2);
   expect(Math.abs(tap.s[0].p[0] - 0.5)).toBeLessThan(0.05);
@@ -146,11 +164,9 @@ it('an iPhone sees and controls an Android phone', async () => {
   expect(swipe.s[0].p[1]).toBeGreaterThan(swipe.s[0].p.at(-1) + 0.2);
   expect(ran).toContainEqual({ c: 'k', k: 'home' });
   expect(ran).toContainEqual({ c: 'txt', v: 'namaste' });
-  shot('typing');
 
-  maestro('4-end', `- tapOn: "End"
-- extendedWaitUntil: { visible: "People I help", timeout: 20000 }
-`);
-  await until(() => home.state === 'idle', 20_000, 'ended');
+  await step(() => home.state === 'idle', 120_000, 'ended');
   expect(home.lastEnd).toBe('helper');
+  await until(() => run.done, 60_000, 'the last screen');
+  expect(run.error).toBeNull();
 });

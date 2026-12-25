@@ -76,8 +76,10 @@ export class HelperSession {
   private answer: string | null = null;
   private gatherBy = 0;
   private asked = 0;
-  private started: number;
-  private since: number;
+  /** Time this app was actually running. Being frozen behind WhatsApp does not count. */
+  private awake = 0;
+  private ticked: number;
+  private since = 0;
 
   constructor(
     private relay: Relay,
@@ -85,7 +87,7 @@ export class HelperSession {
     link: Link,
     private servers: IceServer[] = STUN
   ) {
-    this.started = this.since = relay.now();
+    this.ticked = relay.now();
     this.voice = new Voice(rtc, () => this.audio()?.sender);
     this.ch = new Channel(relay, link.key, 'helper', (n) => this.note(n));
     this.tick();
@@ -154,8 +156,11 @@ export class HelperSession {
   tick() {
     if (this.state === 'ended') return;
     const now = this.relay.now();
+    this.awake += Math.min(Math.max(0, now - this.ticked), 3_000);
+    this.ticked = now;
+    const spent = this.awake - this.since;
     if (this.state === 'asking') {
-      if (now - this.started > ASK_FOR_MS) return this.finish('noanswer');
+      if (spent > ASK_FOR_MS) return this.finish('noanswer');
       if (now - this.asked >= ASK_EVERY) {
         this.asked = now;
         this.ch.send({ k: 'ask', sid: this.sid });
@@ -166,9 +171,9 @@ export class HelperSession {
       this.answer = this.pc?.localDescription?.sdp ?? null;
       if (this.answer) this.reply();
     }
-    if (this.state === 'connecting' && now - this.since > CONNECT_MS) this.finish('noroute');
-    if (this.state === 'accepted' && now - this.since > 120_000) this.finish('nocapture');
-    if (this.state === 'reconnecting' && now - this.since > CONNECT_MS) this.finish('lost');
+    if (this.state === 'connecting' && spent > CONNECT_MS) this.finish('noroute');
+    if (this.state === 'accepted' && spent > 120_000) this.finish('nocapture');
+    if (this.state === 'reconnecting' && spent > CONNECT_MS) this.finish('lost');
   }
 
   send(cmd: Command) {
@@ -226,7 +231,7 @@ export class HelperSession {
   }
 
   private set(s: HelperState) {
-    if (this.state !== s) this.since = this.relay.now();
+    if (this.state !== s) this.since = this.awake;
     this.state = s;
     this.onChange?.();
   }

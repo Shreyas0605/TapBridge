@@ -174,6 +174,55 @@ describe('relay', () => {
   });
 });
 
+describe('coming back from the background', () => {
+  it('replaces a line that died silently within seconds, and keeps one that works', async () => {
+    const socks: any[] = [];
+    let mute = false;
+    const r = new Relay((u) => {
+      const real = new WebSocket(u, 'mqtt') as any;
+      const n = socks.push(real);
+      // The first socket can go dead the way a phone's does: open, but nothing gets through.
+      const face: any = {
+        set binaryType(v: string) { real.binaryType = v; },
+        send: (d: any) => (n === 1 && mute ? undefined : real.send(d)),
+        close: () => real.close(),
+      };
+      for (const k of ['onopen', 'onmessage', 'onclose', 'onerror']) {
+        Object.defineProperty(face, k, { set: (f) => (real[k] = (e: any) => (n === 1 && mute ? undefined : f?.(e))) });
+      }
+      return face;
+    }, [url]);
+    relays.push(r);
+    loops.push(setInterval(() => r.tick(), 100));
+    r.start();
+    await until(() => r.online, 5000, 'online');
+    r.wake();
+    await new Promise((x) => setTimeout(x, 3500));
+    expect(socks.length).toBe(1);
+    const got: string[] = [];
+    r.listen('tb1/w', (t) => got.push(t));
+    mute = true;
+    r.wake();
+    await until(() => socks.length === 2 && r.online, 6000, 'a new line');
+    (await relay()).publish('tb1/w', 'hello');
+    await until(() => got.length, 3000, 'message on the new line');
+  });
+  it('does not give up on pairing because the app was frozen', async () => {
+    let skip = 0;
+    const r = new Relay((u) => new WebSocket(u, 'mqtt') as any, [url], () => Date.now() + skip);
+    const p = new PairAsHelper(r, { key: newKey(), name: 'x' }, 'me');
+    p.tick();
+    skip = 10 * 60_000;
+    p.tick();
+    expect(p.state).toBe('asking');
+    for (let i = 0; i < 60; i++) {
+      skip += 2_500;
+      p.tick();
+    }
+    expect(p.state).toBe('timeout');
+  });
+});
+
 describe('pairing', () => {
   it('gives both sides the same lasting key, only after the owner accepts', async () => {
     const [ra, rb] = [await relay(), await relay()];

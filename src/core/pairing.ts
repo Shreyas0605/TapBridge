@@ -83,7 +83,8 @@ export class PairAsHome {
 export class PairAsHelper {
   private ch: Channel;
   private last = 0;
-  private started: number;
+  private ticked: number;
+  private waited = 0;
   state: 'asking' | 'paired' | 'refused' | 'timeout' = 'asking';
   onChange: (() => void) | null = null;
   onPaired: ((l: Link) => void) | null = null;
@@ -93,7 +94,7 @@ export class PairAsHelper {
     code: { key: string; name: string },
     private myName: string
   ) {
-    this.started = relay.now();
+    this.ticked = relay.now();
     this.ch = new Channel(relay, code.key, 'helper', (n) => {
       if (this.state !== 'asking') return;
       if (n.k === 'pair-ok' && /^[A-Za-z0-9_-]{43}$/.test(n.key)) {
@@ -113,7 +114,10 @@ export class PairAsHelper {
   tick() {
     if (this.state !== 'asking') return;
     const now = this.relay.now();
-    if (now - this.started > 120_000) return this.finish('timeout');
+    // Time spent frozen in the background does not count as waiting.
+    this.waited += Math.min(now - this.ticked, 3_000);
+    this.ticked = now;
+    if (this.waited > 120_000) return this.finish('timeout');
     if (now - this.last >= 2_500) {
       this.last = now;
       this.ch.send({ k: 'pair-ask', name: this.myName });
