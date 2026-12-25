@@ -97,9 +97,9 @@ it('an iPhone sees and controls an Android phone', async () => {
   maestro('1-start', `- launchApp
 - extendedWaitUntil: { visible: "What is this phone for.*", timeout: 60000 }
 - tapOn: "I help others.*"
-- tapOn: "Your name"
-- eraseText
+- tapOn: { id: "name" }
 - inputText: "Shreyas"
+- assertVisible: { id: "name", text: "Shreyas" }
 - tapOn: "Continue"
 - extendedWaitUntil: { visible: "No one here yet", timeout: 20000 }
 - tapOn: "Add"
@@ -133,6 +133,7 @@ it('an iPhone sees and controls an Android phone', async () => {
 - swipe: { start: "50%,70%", end: "50%,35%", duration: 400 }
 - tapOn: "Home"
 - tapOn: "Type"
+- tapOn: { id: "typing" }
 - inputText: "namaste"
 - tapOn: "Send"
 `);

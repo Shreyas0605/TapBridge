@@ -65,6 +65,7 @@ export function Start() {
       <Say t={t('yourName')} sub={t('nameHint')} />
       <TextInput
         autoFocus
+        testID="name"
         accessibilityLabel={t('yourName')}
         value={name}
         onChangeText={setName}

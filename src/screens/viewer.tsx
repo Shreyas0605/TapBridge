@@ -114,6 +114,7 @@ function Typing({ send }: { send: (c: Command) => void }) {
     <View style={{ flexDirection: 'row', gap: 8, padding: 8, backgroundColor: C.card, alignItems: 'center' }}>
       <TextInput
         autoFocus
+        testID="typing"
         value={v}
         onChangeText={setV}
         onSubmitEditing={go}
