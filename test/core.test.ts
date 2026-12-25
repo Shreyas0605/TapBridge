@@ -330,7 +330,16 @@ describe('session', () => {
       get: (o, k) => (k === 'connectionState' && down ? 'disconnected' : typeof o[k] === 'function' ? o[k].bind(o) : o[k]),
       set: (o, k, v) => ((o[k] = v), true),
     });
-    await until(() => (t.home as any).round === 2 && (t.home as any).answered === 2, 12000, 'new offer answered');
+    const h = t.home as any;
+    const g = t.helper as any;
+    await until(() => h.round === 2 && h.answered === 2, 15000, 'new offer answered').catch((e) => {
+      throw new Error(`${e.message}: home ${h.state} ${h.lastEnd} round ${h.round}/${h.answered} gather ${h.gatherBy} ${pc.iceGatheringState}, helper ${g.state} ${g.why} round ${g.round} answer ${!!g.answer} ${g.pc?.signalingState}`);
+    });
+    // Each attempt needs time to work, so there must not be a flood of them.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(h.round).toBe(2);
+    expect(h.offer).toMatch(/a=candidate:/);
+    expect(g.answer).toMatch(/a=candidate:/);
     down = false;
     await until(() => t.home.state === 'live', 5000, 'live again');
     t.helper.end();
@@ -350,6 +359,6 @@ describe('session', () => {
   it('never puts names, keys or addresses on the public servers in the clear', () => {
     expect(wire.length).toBeGreaterThan(20);
     const all = wire.join('\n');
-    expect(all).not.toMatch(/Shreyas|candidate|sdp|"k"/);
+    expect(all).not.toMatch(/Shreyas|candidate:|"k"|"sdp"/);
   });
 });

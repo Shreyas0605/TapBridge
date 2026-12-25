@@ -3,7 +3,7 @@ import type { Command, Info } from './commands';
 import { newId } from './crypto';
 import type { EndReason } from './home';
 import type { Link } from './pairing';
-import { GATHER_MS, IceServer, isUp, Rtc, STUN, Voice } from './peer';
+import { GATHER_MS, gathered, IceServer, isUp, Rtc, STUN, Voice } from './peer';
 import { Relay } from './relay';
 
 export type HelperState = 'asking' | 'accepted' | 'connecting' | 'live' | 'reconnecting' | 'ended';
@@ -161,7 +161,7 @@ export class HelperSession {
         this.ch.send({ k: 'ask', sid: this.sid });
       }
     }
-    if (this.gatherBy && (now >= this.gatherBy || this.pc?.iceGatheringState === 'complete')) {
+    if (this.gatherBy && (now >= this.gatherBy || gathered(this.pc))) {
       this.gatherBy = 0;
       this.answer = this.pc?.localDescription?.sdp ?? null;
       if (this.answer) this.reply();

@@ -1,7 +1,7 @@
 import { Channel, Note } from './channel';
 import { Command, Info, parseCommand } from './commands';
 import type { Link } from './pairing';
-import { GATHER_MS, IceServer, isUp, Rtc, STUN, Voice } from './peer';
+import { GATHER_MS, gathered, IceServer, isUp, Rtc, STUN, Voice } from './peer';
 import { Relay } from './relay';
 
 export type HomeState = 'idle' | 'asked' | 'starting' | 'connecting' | 'live' | 'reconnecting';
@@ -30,6 +30,8 @@ const OFFER_EVERY = 3_000;
 const CONNECT_MS = 45_000;
 const LOST_MS = 45_000;
 const ASK_MS = 90_000;
+/** How long each attempt to reconnect gets before the next one. */
+const RETRY_MS = 9_000;
 
 /**
  * The controlled device. Nothing happens here until its owner accepts, and only
@@ -57,6 +59,7 @@ export class Home {
   private answered = 0;
   private since = 0;
   private heardAsk = 0;
+  private restartedAt = 0;
   private run = 0;
   private closing: { pc: any; at: number }[] = [];
 
@@ -205,7 +208,7 @@ export class Home {
     this.closing = this.closing.filter((c) => now < c.at || (c.pc.close(), false));
     if (this.state === 'asked' && now - this.heardAsk > ASK_MS) return this.end('lost', false);
     if (!this.pc) return;
-    if (this.gatherBy && (now >= this.gatherBy || this.pc.iceGatheringState === 'complete')) {
+    if (this.gatherBy && (now >= this.gatherBy || gathered(this.pc))) {
       this.gatherBy = 0;
       this.offer = this.pc.localDescription?.sdp ?? null;
       this.sendOffer();
@@ -217,7 +220,8 @@ export class Home {
       if (isUp(this.pc)) return this.link();
       const down = now - this.since;
       if (down > LOST_MS) return this.end('lost');
-      if (down > 3_000 && this.answered === this.round) {
+      if (down > 3_000 && this.answered === this.round && now - this.restartedAt > RETRY_MS) {
+        this.restartedAt = now;
         const run = this.run;
         this.makeOffer(run, true).catch(() => this.run === run && this.end('lost'));
       }

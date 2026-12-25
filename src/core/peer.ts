@@ -19,6 +19,13 @@ export interface Rtc {
 
 export const GATHER_MS = 2_500;
 
+/**
+ * True once the description holds the routes that were found. The state alone is not
+ * enough: right after a reconnect begins it can still say "complete" from last time.
+ */
+export const gathered = (pc: any) =>
+  pc?.iceGatheringState === 'complete' && /^a=candidate:/m.test(pc.localDescription?.sdp ?? '');
+
 export const isUp = (pc: any) => pc?.connectionState === 'connected';
 
 /** Turns the microphone on or off without renegotiating. */
