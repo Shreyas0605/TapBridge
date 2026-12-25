@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
-import Control from '../../modules/sahaya-control';
+import Control from '../../modules/tapbridge-control';
 import { app } from '../state/app';
 import { Button, Icon, IconButton, Page, Qr, Say, Waiting } from '../ui/kit';
 import { C, S } from '../ui/theme';
@@ -93,7 +93,7 @@ function Setup({ openSettings }: { openSettings: () => void }) {
     <Page
       top={
         <>
-          <Text style={[S.head, { color: C.dim }]}>Sahaya</Text>
+          <Text style={[S.head, { color: C.dim }]}>TapBridge</Text>
           <IconButton icon="gear" label={t('settings')} onPress={openSettings} />
         </>
       }
@@ -152,7 +152,7 @@ function Ready({ openSettings }: { openSettings: () => void }) {
       center
       top={
         <>
-          <Text style={[S.head, { color: C.dim }]}>Sahaya</Text>
+          <Text style={[S.head, { color: C.dim }]}>TapBridge</Text>
           <IconButton icon="gear" label={t('settings')} onPress={openSettings} />
         </>
       }

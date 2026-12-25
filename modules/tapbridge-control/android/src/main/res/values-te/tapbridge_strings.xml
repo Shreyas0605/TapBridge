@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tapbridge_control_name">TapBridge</string>
+  <string name="tapbridge_control_summary">మీరు ఎంచుకున్న సహాయకుడు మీ కోసం నొక్కగలరు</string>
+  <string name="tapbridge_control_about">మీరు జోడించిన సహాయకుడికి అనుమతి ఇచ్చినప్పుడు మాత్రమే, TapBridge యాప్ వారి తరఫున ఈ ఫోన్‌లో నొక్కుతుంది, టైప్ చేస్తుంది. ఆ సమయంలో ఆపు బటన్ స్క్రీన్‌పై ఉంటుంది. ఎవరూ సహాయం చేయనప్పుడు అది ఏమీ చేయదు, ఏమీ చదవదు.</string>
+</resources>

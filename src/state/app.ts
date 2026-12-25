@@ -2,7 +2,7 @@ import { getRandomValues } from 'expo-crypto';
 import { getLocales } from 'expo-localization';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import nacl from 'tweetnacl';
-import Control from '../../modules/sahaya-control';
+import Control from '../../modules/tapbridge-control';
 import type { Command } from '../core/commands';
 import { HelperSession, Presence } from '../core/helper';
 import { Home } from '../core/home';
@@ -20,7 +20,7 @@ nacl.setPRNG((out, n) => {
 });
 
 /** The page the WhatsApp link opens. It has nothing secret in it: it only opens the app. */
-export const LINK_PAGE = 'https://shreyas0605.github.io/sahaya/';
+export const LINK_PAGE = 'https://shreyas0605.github.io/tapbridge/';
 
 export interface Turn {
   url: string;
@@ -269,4 +269,4 @@ function relays(): string[] {
 export const app = new App();
 
 // The browser build is only a preview for development. This lets the preview test drive it.
-if (Platform.OS === 'web') (globalThis as any).sahaya = app;
+if (Platform.OS === 'web') (globalThis as any).tapbridge = app;

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tapbridge_control_name">TapBridge</string>
+  <string name="tapbridge_control_summary">ನೀವು ಆರಿಸಿದ ಸಹಾಯಕರು ನಿಮಗಾಗಿ ಒತ್ತಲು ಬಿಡುತ್ತದೆ</string>
+  <string name="tapbridge_control_about">ನೀವು ಸೇರಿಸಿದ ಸಹಾಯಕರಿಗೆ ಅನುಮತಿ ಕೊಟ್ಟಾಗ ಮಾತ್ರ, TapBridge ಆ್ಯಪ್ ಅವರ ಪರವಾಗಿ ಈ ಫೋನ್‌ನಲ್ಲಿ ಒತ್ತುತ್ತದೆ ಮತ್ತು ಟೈಪ್ ಮಾಡುತ್ತದೆ. ಆ ಸಮಯದಲ್ಲಿ ನಿಲ್ಲಿಸುವ ಬಟನ್ ಪರದೆಯ ಮೇಲೆ ಇರುತ್ತದೆ. ಯಾರೂ ಸಹಾಯ ಮಾಡದಿದ್ದಾಗ ಅದು ಏನನ್ನೂ ಮಾಡುವುದಿಲ್ಲ, ಏನನ್ನೂ ಓದುವುದಿಲ್ಲ.</string>
+</resources>

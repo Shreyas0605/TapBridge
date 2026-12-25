@@ -1,12 +1,12 @@
 export function load(): any {
   try {
-    return JSON.parse(localStorage.getItem('sahaya.v1') ?? 'null');
+    return JSON.parse(localStorage.getItem('tapbridge.v1') ?? 'null');
   } catch {
     return null;
   }
 }
 export function save(v: unknown) {
   try {
-    localStorage.setItem('sahaya.v1', JSON.stringify(v));
+    localStorage.setItem('tapbridge.v1', JSON.stringify(v));
   } catch {}
 }

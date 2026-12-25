@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const KEY = 'sahaya.v1';
+const KEY = 'tapbridge.v1';
 
 export function load(): any {
   try {

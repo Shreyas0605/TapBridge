@@ -17,7 +17,7 @@ import { Relay } from '../src/core/relay';
 
 const jsqr = ((jsqrModule as any).default ?? jsqrModule) as (d: Uint8ClampedArray, w: number, h: number) => { data: string } | null;
 const { RTCPeerConnection, nonstandard } = wrtc as any;
-const APP = 'app.sahaya.help';
+const APP = 'app.tapbridge.help';
 const OUT = 'e2e-output';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const adb = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 64e6 });
@@ -88,10 +88,10 @@ it('sets up, pairs, shares the screen, obeys, and stops', async () => {
   sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0');
   sh(`pm grant ${APP} android.permission.RECORD_AUDIO`);
   sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS || true`);
-  sh(`settings put secure enabled_accessibility_services ${APP}/app.sahaya.control.ControlService`);
+  sh(`settings put secure enabled_accessibility_services ${APP}/app.tapbridge.control.ControlService`);
   sh('settings put secure accessibility_enabled 1');
   // The link that the WhatsApp page opens.
-  sh(`am start -a android.intent.action.VIEW -d sahaya://open ${APP}`);
+  sh(`am start -a android.intent.action.VIEW -d tapbridge://open ${APP}`);
   await find(/What is this phone for/, 90_000);
   shot('start');
   await press(/I need help/);

@@ -28,7 +28,7 @@ for (const [x, y] of [[0.25, 0.75], [0.5, 0.5], [0.8, 0.1]]) {
 console.log('mouse lands where it should on', w, 'x', h);
 
 // A small window with a text box and a button, driven only by our mouse and keyboard.
-const dir = mkdtempSync(path.join(tmpdir(), 'sahaya-'));
+const dir = mkdtempSync(path.join(tmpdir(), 'tapbridge-'));
 const out = path.join(dir, 'typed.txt');
 const script = path.join(dir, 'box.ps1');
 writeFileSync(script, `

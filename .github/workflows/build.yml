@@ -33,8 +33,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     env:
-      SIGNING_KEY: ${{ secrets.SAHAYA_KEYSTORE_BASE64 }}
-      SAHAYA_KEYSTORE_PASSWORD: ${{ secrets.SAHAYA_KEYSTORE_PASSWORD }}
+      SIGNING_KEY: ${{ secrets.TAPBRIDGE_KEYSTORE_BASE64 }}
+      TAPBRIDGE_KEYSTORE_PASSWORD: ${{ secrets.TAPBRIDGE_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,13 +47,13 @@ jobs:
       - name: Use the signing key when there is one
         if: env.SIGNING_KEY != ''
         run: |
-          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/sahaya.jks"
-          echo "SAHAYA_KEYSTORE=$RUNNER_TEMP/sahaya.jks" >> "$GITHUB_ENV"
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/tapbridge.jks"
+          echo "TAPBRIDGE_KEYSTORE=$RUNNER_TEMP/tapbridge.jks" >> "$GITHUB_ENV"
       - run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
         working-directory: android
-      - run: mv android/app/build/outputs/apk/release/app-release.apk Sahaya.apk
+      - run: mv android/app/build/outputs/apk/release/app-release.apk TapBridge.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Sahaya-Android-APK, path: Sahaya.apk, if-no-files-found: error }
+        with: { name: TapBridge-Android-APK, path: TapBridge.apk, if-no-files-found: error }
 
   ios:
     name: iPhone IPA
@@ -70,18 +70,18 @@ jobs:
       - name: Build without signing
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/Sahaya.xcworkspace -scheme Sahaya -configuration Release \
+          xcodebuild -workspace ios/TapBridge.xcworkspace -scheme TapBridge -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' COMPILER_INDEX_STORE_ENABLE=NO build \
             | tee xcode.log | grep -E '^(\*\*|error:|.*: error:|▸)' || { tail -80 xcode.log; exit 1; }
       - name: Pack the IPA
         run: |
           mkdir Payload
-          cp -R build/ios/Build/Products/Release-iphoneos/Sahaya.app Payload/
-          test -f Payload/Sahaya.app/main.jsbundle
-          zip -qry Sahaya.ipa Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/TapBridge.app Payload/
+          test -f Payload/TapBridge.app/main.jsbundle
+          zip -qry TapBridge.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: Sahaya-iPhone-IPA, path: Sahaya.ipa, if-no-files-found: error }
+        with: { name: TapBridge-iPhone-IPA, path: TapBridge.ipa, if-no-files-found: error }
 
   windows:
     name: Windows EXE
@@ -100,7 +100,7 @@ jobs:
       - run: npm run dist
         working-directory: desktop
       - uses: actions/upload-artifact@v4
-        with: { name: Sahaya-Windows-EXE, path: 'desktop/dist/Sahaya-*.exe', if-no-files-found: error }
+        with: { name: TapBridge-Windows-EXE, path: 'desktop/dist/TapBridge-*.exe', if-no-files-found: error }
 
   release:
     name: Publish downloads
@@ -116,4 +116,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v1.0.${GITHUB_RUN_NUMBER}" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Sahaya 1.0.${GITHUB_RUN_NUMBER}" --notes "Android: Sahaya.apk. iPhone: Sahaya.ipa (unsigned, needs Sideloadly or AltStore). Windows: Sahaya-Setup.exe."
+            --title "TapBridge 1.0.${GITHUB_RUN_NUMBER}" --notes "Android: TapBridge.apk. iPhone: TapBridge.ipa (unsigned, needs Sideloadly or AltStore). Windows: TapBridge-Setup.exe."

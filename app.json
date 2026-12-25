@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Sahaya",
-    "slug": "sahaya",
-    "scheme": "sahaya",
+    "name": "TapBridge",
+    "slug": "tapbridge",
+    "scheme": "tapbridge",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -14,17 +14,17 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.sahaya.help",
+      "bundleIdentifier": "app.tapbridge.help",
       "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "Sahaya uses the camera to scan the code on the phone or PC you will help with.",
-        "NSMicrophoneUsageDescription": "Sahaya uses the microphone so you can talk to the person you are helping.",
-        "NSLocalNetworkUsageDescription": "Sahaya connects directly to the other device when both are on the same Wi-Fi.",
+        "NSCameraUsageDescription": "TapBridge uses the camera to scan the code on the phone or PC you will help with.",
+        "NSMicrophoneUsageDescription": "TapBridge uses the microphone so you can talk to the person you are helping.",
+        "NSLocalNetworkUsageDescription": "TapBridge connects directly to the other device when both are on the same Wi-Fi.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "app.sahaya.help",
+      "package": "app.tapbridge.help",
       "versionCode": 1,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
@@ -69,7 +69,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Sahaya uses the camera to scan the code on the phone or PC you will help with.",
+          "cameraPermission": "TapBridge uses the camera to scan the code on the phone or PC you will help with.",
           "recordAudioAndroid": false
         }
       ],

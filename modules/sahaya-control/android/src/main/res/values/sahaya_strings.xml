@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="sahaya_control_name">Sahaya</string>
-  <string name="sahaya_control_summary">Lets your chosen helper tap for you</string>
-  <string name="sahaya_control_about">When you press Allow for a helper you have added, Sahaya taps, swipes and types on this phone for them. A banner with a Stop button stays on the screen the whole time. When nobody is helping, Sahaya does nothing and reads nothing.</string>
-</resources>

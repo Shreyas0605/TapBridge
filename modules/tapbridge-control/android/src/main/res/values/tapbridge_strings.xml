@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tapbridge_control_name">TapBridge</string>
+  <string name="tapbridge_control_summary">Lets your chosen helper tap for you</string>
+  <string name="tapbridge_control_about">When you press Allow for a helper you have added, TapBridge taps, swipes and types on this phone for them. A banner with a Stop button stays on the screen the whole time. When nobody is helping, TapBridge does nothing and reads nothing.</string>
+</resources>

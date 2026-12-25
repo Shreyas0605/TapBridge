@@ -1,6 +1,6 @@
-# Sahaya
+# TapBridge
 
-See and use a family member's Android phone, or a Windows PC, from your own Android phone or iPhone. Sahaya means "help" in Kannada, Telugu and Hindi.
+See and use a family member's Android phone, or a Windows PC, from your own Android phone or iPhone.
 
 | Helper's phone | Can fully control |
 |---|---|
@@ -13,21 +13,21 @@ iPhones cannot be controlled by any app, because Apple does not allow it. Use sc
 
 Every push builds the apps. Get them from [Releases](../../releases/latest), or from the latest run under **Actions**.
 
-- `Sahaya.apk` for Android
-- `Sahaya.ipa` for iPhone. It is unsigned, so install it with Sideloadly or AltStore and your own Apple ID.
-- `Sahaya-Setup.exe` for Windows, or `Sahaya-Portable.exe` to run without installing
+- `TapBridge.apk` for Android
+- `TapBridge.ipa` for iPhone. It is unsigned, so install it with Sideloadly or AltStore and your own Apple ID.
+- `TapBridge-Setup.exe` for Windows, or `TapBridge-Portable.exe` to run without installing
 
 ## First time, with both devices next to each other
 
-1. On your parent's phone, open Sahaya, choose **I need help**, and follow the three steps.
-2. On your phone, open Sahaya, choose **I help others**, press **Add**, and scan the code on their phone.
+1. On your parent's phone, open TapBridge, choose **I need help**, and follow the three steps.
+2. On your phone, open TapBridge, choose **I help others**, press **Add**, and scan the code on their phone.
 3. On their phone, press **Yes, add**.
 
-Google Play Protect in India can block apps like this when they are downloaded from a browser or WhatsApp, because they use Accessibility. Installing from a computer should work: turn on USB debugging on the phone, connect it, and run `adb install Sahaya.apk`. Turn USB debugging off again afterwards.
+Google Play Protect in India can block apps like this when they are downloaded from a browser or WhatsApp, because they use Accessibility. Installing from a computer should work: turn on USB debugging on the phone, connect it, and run `adb install TapBridge.apk`. Turn USB debugging off again afterwards.
 
 ## Every time after that
 
-1. They open Sahaya. If it is closed, press **Connect** and then **Send link on WhatsApp**. The link opens the app.
+1. They open TapBridge. If it is closed, press **Connect** and then **Send link on WhatsApp**. The link opens the app.
 2. They press **Allow**, then confirm Android's own question.
 3. A banner with **Stop** stays on their screen until you are done.
 
@@ -52,9 +52,9 @@ npm start --prefix desktop          # the Windows app
 ```
 
 - `src/core` pairing, encryption, connection and touch handling, shared by all apps
-- `modules/sahaya-control` the Android accessibility service and banner
+- `modules/tapbridge-control` the Android accessibility service and banner
 - `desktop` the Windows app
 - `docs` the page behind the WhatsApp link
 - `e2e` drives the real APK on an emulator
 
-To sign the APK with your own key, add the secrets `SAHAYA_KEYSTORE_BASE64` and `SAHAYA_KEYSTORE_PASSWORD` (key alias `sahaya`).
+To sign the APK with your own key, add the secrets `TAPBRIDGE_KEYSTORE_BASE64` and `TAPBRIDGE_KEYSTORE_PASSWORD` (key alias `tapbridge`).

@@ -15,10 +15,10 @@ export interface Link {
   always?: boolean;
 }
 
-const PREFIX = 'SAHAYA1';
+const PREFIX = 'TAPBRIDGE1';
 
 export function readCode(text: string): { key: string; name: string } | null {
-  const m = /^SAHAYA1:([A-Za-z0-9_-]{43}):(.{0,120})$/.exec(text.trim());
+  const m = /^TAPBRIDGE1:([A-Za-z0-9_-]{43}):(.{0,120})$/.exec(text.trim());
   if (!m) return null;
   try {
     return { key: m[1], name: decodeURIComponent(m[2]) };

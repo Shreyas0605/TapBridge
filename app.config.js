@@ -12,6 +12,6 @@ module.exports = {
     ...base.plugins,
     './plugins/android',
     // Only the automatic emulator test talks to an unencrypted relay, on its own machine.
-    ...(process.env.SAHAYA_TEST ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }]] : []),
+    ...(process.env.TAPBRIDGE_TEST ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }]] : []),
   ],
 };

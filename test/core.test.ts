@@ -30,7 +30,7 @@ const loops: ReturnType<typeof setInterval>[] = [];
 
 beforeAll(async () => {
   broker = await Aedes.createBroker();
-  broker.on('publish', (p) => void (p.topic.startsWith('shy1/') && wire.push(p.topic + ' ' + p.payload.toString())));
+  broker.on('publish', (p) => void (p.topic.startsWith('tb1/') && wire.push(p.topic + ' ' + p.payload.toString())));
   server = http.createServer();
   new WebSocketServer({ server, handleProtocols: () => 'mqtt' }).on('connection', (ws) =>
     broker.handle(createWebSocketStream(ws) as any, {} as any)
@@ -154,8 +154,8 @@ describe('relay', () => {
     const b = new Relay((u) => new WebSocket(u, 'mqtt') as any, [url]);
     relays.push(b);
     const got: string[] = [];
-    a.listen('shy1/x', (t) => got.push(t));
-    b.publish('shy1/x', 'early');
+    a.listen('tb1/x', (t) => got.push(t));
+    b.publish('tb1/x', 'early');
     b.start();
     await until(() => got.length, 4000, 'message');
     expect(got).toEqual(['early']);
@@ -164,11 +164,11 @@ describe('relay', () => {
     const a = await relay();
     const b = await relay();
     const got: string[] = [];
-    a.listen('shy1/y', (t) => got.push(t));
+    a.listen('tb1/y', (t) => got.push(t));
     (a as any).lines[0].sock.close();
     await until(() => !a.online, 3000, 'drop');
     await until(() => a.online, 6000, 'reconnect');
-    b.publish('shy1/y', 'x'.repeat(30_000));
+    b.publish('tb1/y', 'x'.repeat(30_000));
     await until(() => got.length, 3000, 'message');
     expect(got[0].length).toBe(30_000);
   });

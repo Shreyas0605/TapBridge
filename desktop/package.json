@@ -1,6 +1,6 @@
 {
-  "name": "sahaya-desktop",
-  "productName": "Sahaya",
+  "name": "tapbridge-desktop",
+  "productName": "TapBridge",
   "version": "1.0.0",
   "description": "Lets a phone you choose see and use this PC",
   "author": "Shreyas",
@@ -12,7 +12,7 @@
     "dist": "npm run bundle && electron-builder --win --publish never"
   },
   "build": {
-    "appId": "app.sahaya.desktop",
+    "appId": "app.tapbridge.desktop",
     "files": [
       "out/**/*",
       "build/icon.png"
@@ -43,11 +43,11 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Sahaya-Setup.exe",
+      "artifactName": "TapBridge-Setup.exe",
       "deleteAppDataOnUninstall": true
     },
     "portable": {
-      "artifactName": "Sahaya-Portable.exe"
+      "artifactName": "TapBridge-Portable.exe"
     }
   },
   "devDependencies": {

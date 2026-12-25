@@ -18,18 +18,18 @@ interface Saved {
 const PC = {
   welcome: { en: 'Control this PC from your phone', kn: 'ನಿಮ್ಮ ಫೋನ್‌ನಿಂದ ಈ ಕಂಪ್ಯೂಟರ್ ಬಳಸಿ', te: 'మీ ఫోన్‌తో ఈ కంప్యూటర్‌ను వాడండి', hi: 'अपने फ़ोन से यह कंप्यूटर चलाएँ' },
   scan: {
-    en: 'On the phone, open Sahaya, choose “I help others”, press Add, and point it at this code.',
-    kn: 'ಫೋನ್‌ನಲ್ಲಿ Sahaya ತೆರೆದು, “ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ” ಆರಿಸಿ, “ಸೇರಿಸಿ” ಒತ್ತಿ, ಈ ಕೋಡ್‌ಗೆ ತೋರಿಸಿ.',
-    te: 'ఫోన్‌లో Sahaya తెరిచి, “నేను సహాయం చేస్తాను” ఎంచుకుని, “జోడించు” నొక్కి, ఈ కోడ్‌కు చూపించండి.',
-    hi: 'फ़ोन पर Sahaya खोलें, “मैं मदद करता हूँ” चुनें, “जोड़ें” दबाएँ और इस कोड पर दिखाएँ।',
+    en: 'On the phone, open TapBridge, choose “I help others”, press Add, and point it at this code.',
+    kn: 'ಫೋನ್‌ನಲ್ಲಿ TapBridge ತೆರೆದು, “ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ” ಆರಿಸಿ, “ಸೇರಿಸಿ” ಒತ್ತಿ, ಈ ಕೋಡ್‌ಗೆ ತೋರಿಸಿ.',
+    te: 'ఫోన్‌లో TapBridge తెరిచి, “నేను సహాయం చేస్తాను” ఎంచుకుని, “జోడించు” నొక్కి, ఈ కోడ్‌కు చూపించండి.',
+    hi: 'फ़ोन पर TapBridge खोलें, “मैं मदद करता हूँ” चुनें, “जोड़ें” दबाएँ और इस कोड पर दिखाएँ।',
   },
   addPhone: { en: 'Add a phone', kn: 'ಫೋನ್ ಸೇರಿಸಿ', te: 'ఫోన్ జోడించండి', hi: 'फ़ोन जोड़ें' },
   phones: { en: 'Phones that can ask', kn: 'ಕೇಳಬಹುದಾದ ಫೋನ್‌ಗಳು', te: 'అడగగల ఫోన్లు', hi: 'जो फ़ोन पूछ सकते हैं' },
   readySub: {
-    en: 'You can close this window. Sahaya stays by the clock and asks you when a phone wants to connect.',
-    kn: 'ಈ ವಿಂಡೋ ಮುಚ್ಚಬಹುದು. ಫೋನ್ ಸಂಪರ್ಕಿಸಲು ಕೇಳಿದಾಗ Sahaya ನಿಮ್ಮನ್ನು ಕೇಳುತ್ತದೆ.',
-    te: 'ఈ విండోను మూసివేయవచ్చు. ఫోన్ కనెక్ట్ కావాలన్నప్పుడు Sahaya మిమ్మల్ని అడుగుతుంది.',
-    hi: 'आप यह विंडो बंद कर सकते हैं। फ़ोन के जुड़ने पर Sahaya आपसे पूछेगा।',
+    en: 'You can close this window. TapBridge stays by the clock and asks you when a phone wants to connect.',
+    kn: 'ಈ ವಿಂಡೋ ಮುಚ್ಚಬಹುದು. ಫೋನ್ ಸಂಪರ್ಕಿಸಲು ಕೇಳಿದಾಗ TapBridge ನಿಮ್ಮನ್ನು ಕೇಳುತ್ತದೆ.',
+    te: 'ఈ విండోను మూసివేయవచ్చు. ఫోన్ కనెక్ట్ కావాలన్నప్పుడు TapBridge మిమ్మల్ని అడుగుతుంది.',
+    hi: 'आप यह विंडो बंद कर सकते हैं। फ़ोन के जुड़ने पर TapBridge आपसे पूछेगा।',
   },
   askTitle: { en: '{name} wants to use this PC', kn: '{name} ಈ ಕಂಪ್ಯೂಟರ್ ಬಳಸಲು ಕೇಳುತ್ತಿದ್ದಾರೆ', te: '{name} ఈ కంప్యూటర్ వాడాలనుకుంటున్నారు', hi: '{name} यह कंप्यूटर चलाना चाहते हैं' },
   always: { en: 'Always allow this phone', kn: 'ಈ ಫೋನ್‌ಗೆ ಯಾವಾಗಲೂ ಅನುಮತಿಸಿ', te: 'ఈ ఫోన్‌ను ఎప్పుడూ అనుమతించండి', hi: 'इस फ़ोन को हमेशा अनुमति दें' },
@@ -183,7 +183,7 @@ async function main() {
   const c = String(got.locale).slice(0, 2);
   saved = got.saved ?? { lang: LANGS.some((l) => l.id === c) ? c : 'en', name: String(got.name).slice(0, 30), helpers: [] };
 
-  const own = process.env.SAHAYA_RELAYS;
+  const own = process.env.TAPBRIDGE_RELAYS;
   relay = new Relay((u) => new WebSocket(u, 'mqtt') as any, own ? own.split(',') : PUBLIC_RELAYS);
   const info = (): Info => ({ kind: 'windows', ...size, control: true });
   home = new Home(relay, {

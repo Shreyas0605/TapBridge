@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="sahaya_control_name">Sahaya</string>
-  <string name="sahaya_control_summary">आपके चुने हुए सहायक आपके लिए टैप कर सकते हैं</string>
-  <string name="sahaya_control_about">जब आप अपने जोड़े हुए सहायक को अनुमति देते हैं, तभी सहाय ऐप उनकी ओर से इस फ़ोन पर टैप और टाइप करता है। उस दौरान रोकें बटन स्क्रीन पर रहता है। जब कोई मदद नहीं कर रहा होता, तब यह न कुछ करता है, न कुछ पढ़ता है।</string>
-</resources>

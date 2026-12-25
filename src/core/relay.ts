@@ -74,7 +74,7 @@ class Line {
     s.onopen = () => {
       if (this.sock !== s) return;
       // CONNECT, clean session, keep-alive 60 s
-      this.write(packet(0x10, str('MQTT'), Uint8Array.of(4, 2, 0, 60), str('shy' + newId())));
+      this.write(packet(0x10, str('MQTT'), Uint8Array.of(4, 2, 0, 60), str('tb' + newId())));
     };
     s.onmessage = (e) => {
       if (this.sock !== s || typeof e.data === 'string') return;

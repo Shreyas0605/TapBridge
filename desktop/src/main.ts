@@ -11,7 +11,7 @@ let tray: Tray | null = null;
 let active = false;
 let quitting = false;
 
-const file = () => path.join(app.getPath('userData'), 'sahaya.dat');
+const file = () => path.join(app.getPath('userData'), 'tapbridge.dat');
 const icon = () => nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'));
 const web = { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false };
 
@@ -24,7 +24,7 @@ function show() {
 
 function createWindow(hidden: boolean) {
   win = new BrowserWindow({
-    width: 440, height: 720, minWidth: 380, minHeight: 560, show: !hidden, title: 'Sahaya', icon: icon(),
+    width: 440, height: 720, minWidth: 380, minHeight: 560, show: !hidden, title: 'TapBridge', icon: icon(),
     backgroundColor: '#101312', autoHideMenuBar: true,
     // The connection lives in this window, so it must keep running while hidden.
     webPreferences: { ...web, backgroundThrottling: false },
@@ -135,11 +135,11 @@ else {
 
     createWindow(process.argv.includes('--hidden'));
     tray = new Tray(icon().resize({ width: 16, height: 16 }));
-    tray.setToolTip('Sahaya');
+    tray.setToolTip('TapBridge');
     tray.on('click', show);
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Open Sahaya', click: show },
+        { label: 'Open TapBridge', click: show },
         { label: 'Quit', click: () => ((quitting = true), app.quit()) },
       ])
     );

@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 60
     env:
       EXPO_NO_TELEMETRY: '1'
-      SAHAYA_TEST: '1'
+      TAPBRIDGE_TEST: '1'
       EXPO_PUBLIC_RELAYS: ws://10.0.2.2:8899
     steps:
       - uses: actions/checkout@v4

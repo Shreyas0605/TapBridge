@@ -22,7 +22,7 @@ function People(p: { add: () => void; openSettings: () => void }) {
     <Page
       top={
         <>
-          <Text style={[S.head, { color: C.dim }]}>Sahaya</Text>
+          <Text style={[S.head, { color: C.dim }]}>TapBridge</Text>
           <IconButton icon="gear" label={t('settings')} onPress={p.openSettings} />
         </>
       }
