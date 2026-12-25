@@ -1,0 +1,100 @@
+name: Try the apps
+
+on:
+  push:
+    branches: [main, 'try/**']
+    paths: ['src/**', 'modules/**', 'e2e/**', 'plugins/**', 'app*', 'package*.json', '.github/workflows/try.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  relays:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx vitest run --config vitest.e2e.config.mts e2e/relays
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_RELAYS: ws://127.0.0.1:8899
+      EXPO_PUBLIC_TEST_CODE: 'TAPBRIDGE1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8:Amma'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/TapBridge.xcworkspace -scheme TapBridge -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build \
+            > xcode.log || { grep -E 'error:' xcode.log | head -20; tail -40 xcode.log; exit 1; }
+      - name: Install the tool that presses buttons
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Start an iPhone
+        run: |
+          ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,v])=>v).filter(x=>/^iPhone 1[5-9]( Pro)?$/.test(x.name)||/^iPhone/.test(x.name));console.log(a[0].udid)")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/sim/Build/Products/Release-iphonesimulator/TapBridge.app
+      - run: npx vitest run --config vitest.e2e.config.mts e2e/iphone
+        env: { MAESTRO_CLI_NO_ANALYTICS: '1', MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-pictures, path: e2e-output }
+
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      TAPBRIDGE_TEST: '1'
+      EXPO_PUBLIC_RELAYS: ws://10.0.2.2:8899
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: android
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            npx vitest run --config vitest.e2e.config.mts e2e/android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emulator-pictures, path: e2e-output }

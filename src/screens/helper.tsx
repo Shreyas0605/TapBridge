@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { app, LINK_PAGE } from '../state/app';
 import type { Link } from '../core/pairing';
@@ -53,6 +53,13 @@ function Scan({ close }: { close: () => void }) {
   const [perm, ask] = useCameraPermissions();
   const [bad, setBad] = useState(false);
   const p = app.pairHelper;
+
+  // The iPhone simulator has no camera, so only the automatic test build carries a code.
+  // In every other build this is empty and does nothing.
+  useEffect(() => {
+    const code = process.env.EXPO_PUBLIC_TEST_CODE;
+    if (code) app.scanned(code);
+  }, []);
 
   if (app.justAdded) {
     return (

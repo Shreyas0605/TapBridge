@@ -32,7 +32,6 @@ export function readCode(text: string): { key: string; name: string } | null {
  * lasting key is only made, and only sent, after the owner says yes on that device.
  */
 export class PairAsHome {
-  private once = newKey();
   private ch: Channel;
   private made: Link | null = null;
   asking: string | null = null;
@@ -41,7 +40,8 @@ export class PairAsHome {
 
   constructor(
     private relay: Relay,
-    private me: { name: string; kind: Kind; lang: string }
+    private me: { name: string; kind: Kind; lang: string },
+    private once = newKey()
   ) {
     this.ch = new Channel(relay, this.once, 'home', (n) => {
       if (n.k !== 'pair-ask' || typeof n.name !== 'string') return;
