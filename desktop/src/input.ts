@@ -7,15 +7,23 @@ const BUTTON = { l: [0x0004, 0x0002], r: [0x0010, 0x0008] } as const; // [up, do
 const KEYUP = 0x0002, UNICODE = 0x0004, EXTENDED = 0x0001;
 
 const VK = {
-  back: 0x08, tab: 0x09, enter: 0x0d, shift: 0x10, ctrl: 0x11, alt: 0x12, esc: 0x1b, left: 0x25, up: 0x26,
-  right: 0x27, down: 0x28, del: 0x2e, a: 0x41, c: 0x43, d: 0x44, v: 0x56, z: 0x5a, win: 0x5b, f4: 0x73,
+  back: 0x08, tab: 0x09, enter: 0x0d, shift: 0x10, ctrl: 0x11, alt: 0x12, esc: 0x1b,
+  pgup: 0x21, pgdn: 0x22, end: 0x23, home: 0x24,
+  left: 0x25, up: 0x26, right: 0x27, down: 0x28, del: 0x2e,
+  a: 0x41, c: 0x43, d: 0x44, f: 0x46, s: 0x53, t: 0x54, v: 0x56, w: 0x57, x: 0x58, y: 0x59, z: 0x5a,
+  win: 0x5b, f2: 0x71, f4: 0x73, f5: 0x74, f11: 0x7a,
 };
-const EXT = new Set([VK.left, VK.up, VK.right, VK.down, VK.del, VK.win]);
+const EXT = new Set([VK.pgup, VK.pgdn, VK.end, VK.home, VK.left, VK.up, VK.right, VK.down, VK.del, VK.win]);
 
 const CHORDS: Record<PcKey, number[]> = {
-  win: [VK.win], esc: [VK.esc], tab: [VK.tab], alttab: [VK.alt, VK.tab], copy: [VK.ctrl, VK.c], paste: [VK.ctrl, VK.v],
-  undo: [VK.ctrl, VK.z], selectall: [VK.ctrl, VK.a], desktop: [VK.win, VK.d], taskmgr: [VK.ctrl, VK.shift, VK.esc],
-  up: [VK.up], down: [VK.down], left: [VK.left], right: [VK.right], delete: [VK.del], closewin: [VK.alt, VK.f4],
+  win: [VK.win], esc: [VK.esc], tab: [VK.tab], shifttab: [VK.shift, VK.tab], alttab: [VK.alt, VK.tab],
+  copy: [VK.ctrl, VK.c], paste: [VK.ctrl, VK.v], cut: [VK.ctrl, VK.x], undo: [VK.ctrl, VK.z], redo: [VK.ctrl, VK.y],
+  selectall: [VK.ctrl, VK.a], save: [VK.ctrl, VK.s], find: [VK.ctrl, VK.f], newtab: [VK.ctrl, VK.t], closetab: [VK.ctrl, VK.w],
+  desktop: [VK.win, VK.d], taskmgr: [VK.ctrl, VK.shift, VK.esc],
+  up: [VK.up], down: [VK.down], left: [VK.left], right: [VK.right],
+  home: [VK.home], end: [VK.end], pgup: [VK.pgup], pgdn: [VK.pgdn],
+  delete: [VK.del], closewin: [VK.alt, VK.f4],
+  f2: [VK.f2], f5: [VK.f5], f11: [VK.f11],
 };
 
 const mouse = (dx: number, dy: number, data: number, flags: number) => {
@@ -88,4 +96,5 @@ export function perform(c: Command): number {
 /** Lets go of the mouse buttons, in case the line dropped in the middle of a drag. */
 export function releaseAll() {
   perform({ c: 'b', b: 'l', d: 0 });
+  perform({ c: 'b', b: 'r', d: 0 });
 }

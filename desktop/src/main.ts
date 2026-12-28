@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, ipcMain, Menu, nativeImage, safeStorage, screen, session, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, Menu, nativeImage, safeStorage, screen, session, shell, Tray } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,8 @@ let banner: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let active = false;
 let quitting = false;
+let windowMode: 'home' | 'android' | 'windows' = 'home';
+let savedHomeBounds: Electron.Rectangle | null = null;
 
 const file = () => path.join(app.getPath('userData'), 'tapbridge.dat');
 const icon = () => nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'));
@@ -24,7 +26,7 @@ function show() {
 
 function createWindow(hidden: boolean) {
   win = new BrowserWindow({
-    width: 440, height: 720, minWidth: 380, minHeight: 560, show: !hidden, title: 'TapBridge', icon: icon(),
+    width: 460, height: 740, minWidth: 380, minHeight: 540, show: !hidden, title: 'TapBridge', icon: icon(),
     backgroundColor: '#101312', autoHideMenuBar: true,
     // The connection lives in this window, so it must keep running while hidden.
     webPreferences: { ...web, backgroundThrottling: false },
@@ -38,6 +40,27 @@ function createWindow(hidden: boolean) {
     e.preventDefault();
     win?.hide();
   });
+}
+
+function resizeForMode(mode: 'home' | 'android' | 'windows') {
+  if (!win || mode === windowMode) return;
+  if (windowMode === 'home' && mode !== 'home') savedHomeBounds = win.getBounds();
+  windowMode = mode;
+  if (mode === 'home') {
+    if (savedHomeBounds) {
+      win.setBounds(savedHomeBounds);
+      savedHomeBounds = null;
+    } else {
+      win.setSize(460, 740);
+    }
+    return;
+  }
+  const area = screen.getDisplayMatching(win.getBounds()).workArea;
+  const targetW = mode === 'windows' ? Math.min(1200, Math.max(820, area.width - 48)) : Math.min(540, area.width - 48);
+  const targetH = mode === 'windows' ? Math.min(780, Math.max(560, area.height - 48)) : Math.min(860, area.height - 48);
+  const x = Math.round(area.x + (area.width - targetW) / 2);
+  const y = Math.round(area.y + (area.height - targetH) / 2);
+  win.setBounds({ x, y, width: targetW, height: targetH });
 }
 
 function showBanner(labels: unknown) {
@@ -118,6 +141,16 @@ else {
     ipcMain.on('show', (e) => own(e) && show());
     ipcMain.on('hide', (e) => own(e) && win?.hide());
     ipcMain.on('login', (e, on) => own(e) && app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }));
+    ipcMain.on('copy', (e, text) => own(e) && clipboard.writeText(String(text ?? '')));
+    ipcMain.handle('paste', (e) => (own(e) ? clipboard.readText() : ''));
+    ipcMain.on('openLink', (e, url) => {
+      if (!own(e) || typeof url !== 'string' || !/^https:\/\/wa\.me\//.test(url)) return;
+      shell.openExternal(url).catch(() => {});
+    });
+    ipcMain.on('resize', (e, mode) => {
+      if (!own(e)) return;
+      if (mode === 'home' || mode === 'android' || mode === 'windows') resizeForMode(mode);
+    });
     ipcMain.on('stop', () => {
       // Control is cut here first, then the window tidies up.
       active = false;

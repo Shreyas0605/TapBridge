@@ -9,8 +9,10 @@ export interface Stroke {
 
 export const PHONE_KEYS = ['back', 'home', 'recents', 'notifications', 'quick'] as const;
 export const PC_KEYS = [
-  'win', 'esc', 'tab', 'alttab', 'copy', 'paste', 'undo', 'selectall', 'desktop', 'taskmgr',
-  'up', 'down', 'left', 'right', 'delete', 'closewin',
+  'win', 'esc', 'tab', 'shifttab', 'alttab', 'copy', 'paste', 'cut', 'undo', 'redo', 'selectall',
+  'save', 'find', 'newtab', 'closetab', 'desktop', 'taskmgr',
+  'up', 'down', 'left', 'right', 'home', 'end', 'pgup', 'pgdn', 'delete', 'closewin',
+  'f2', 'f5', 'f11',
 ] as const;
 export type PhoneKey = (typeof PHONE_KEYS)[number];
 export type PcKey = (typeof PC_KEYS)[number];
@@ -60,7 +62,7 @@ export function parseCommand(raw: unknown): Command | null {
       return { c: 'g', s };
     }
     case 'k':
-      return [...PHONE_KEYS, ...PC_KEYS].includes(r.k as any) ? { c: 'k', k: r.k as PhoneKey } : null;
+      return [...PHONE_KEYS, ...PC_KEYS].includes(r.k as any) ? { c: 'k', k: r.k as PhoneKey | PcKey } : null;
     case 'txt':
       return typeof r.v === 'string' && r.v.length > 0 && r.v.length <= 4000 ? { c: 'txt', v: r.v } : null;
     case 'del':

@@ -64,6 +64,7 @@ export class HelperSession {
   why: HelperEnd | null = null;
   info: Info | null = null;
   stream: any = null;
+  audioTrack: any = null;
   voiceOn = false;
   onChange: (() => void) | null = null;
 
@@ -120,6 +121,9 @@ export class HelperSession {
       pc.ontrack = (e: any) => {
         if (e.track?.kind === 'video') {
           this.stream = e.streams?.[0] ?? null;
+          this.onChange?.();
+        } else if (e.track?.kind === 'audio') {
+          this.audioTrack = e.track;
           this.onChange?.();
         }
       };
@@ -199,7 +203,7 @@ export class HelperSession {
     this.voice.off();
     this.voiceOn = false;
     const pc = this.pc;
-    this.pc = this.dc = this.stream = null;
+    this.pc = this.dc = this.stream = this.audioTrack = null;
     this.gatherBy = 0;
     if (pc) setTimeout(() => pc.close(), 300);
     this.ch.close();

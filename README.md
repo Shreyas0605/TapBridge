@@ -1,11 +1,12 @@
 # TapBridge
 
-See and use a family member's Android phone, or a Windows PC, from your own Android phone or iPhone.
+See and use a family member's Android phone, or a Windows PC, from your phone or Windows laptop.
 
-| Helper's phone | Can fully control |
+| Helper's device | Can fully control |
 |---|---|
 | Android | Android phones, Windows PCs |
 | iPhone | Android phones, Windows PCs |
+| Windows | Android phones, Windows PCs |
 
 iPhones cannot be controlled by any app, because Apple does not allow it. Use screen sharing in FaceTime for that.
 
@@ -19,9 +20,11 @@ Every push builds the apps. Get them from [Releases](../../releases/latest), or 
 
 ## First time, with both devices next to each other
 
-1. On your parent's phone, open TapBridge, choose **I need help**, and follow the three steps.
-2. On your phone, open TapBridge, choose **I help others**, press **Add**, and scan the code on their phone.
-3. On their phone, press **Yes, add**.
+1. On the other device, open TapBridge and show the pairing code (on a phone choose **I need help**, on a Windows PC open **Share this PC**).
+2. On your helper device:
+   - Phone: choose **I help others**, press **Add**, and scan the code.
+   - Windows laptop: open **Control a device**, press **Add a device**, and either paste the code or scan the QR code with your camera.
+3. On their device, press **Yes, add**.
 
 Google Play Protect in India can block apps like this when they are downloaded from a browser or WhatsApp, because they use Accessibility. Installing from a computer should work: turn on USB debugging on the phone, connect it, and run `adb install TapBridge.apk`. Turn USB debugging off again afterwards.
 
