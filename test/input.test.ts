@@ -22,4 +22,18 @@ describe('Windows input', () => {
     expect(toInputs({ c: 'k', k: 'copy' }).map(kb).map((x) => [x.vk, x.flags])).toEqual([[0x11, 0], [0x43, 0], [0x43, 2], [0x11, 2]]);
     expect(toInputs({ c: 'k', k: 'recents' })).toEqual([]);
   });
+  it('supports raw key down/up with scan codes and extended flags', () => {
+    expect(toInputs({ c: 'key', k: 'KeyA', d: 1 }).map(kb)).toEqual([{ type: 1, vk: 0x41, scan: 0x1e, flags: 0 }]);
+    expect(toInputs({ c: 'key', k: 'KeyA', d: 0 }).map(kb)).toEqual([{ type: 1, vk: 0x41, scan: 0x1e, flags: 2 }]);
+    expect(toInputs({ c: 'key', k: 'ArrowUp', d: 1 }).map(kb)).toEqual([{ type: 1, vk: 0x26, scan: 0x48, flags: 1 }]);
+    expect(toInputs({ c: 'key', k: 'MetaLeft', d: 0 }).map(kb)).toEqual([{ type: 1, vk: 0x5b, scan: 0x5b, flags: 3 }]);
+  });
+  it('supports relative mouse move and middle/side mouse buttons', () => {
+    expect(ms(toInputs({ c: 'mr', dx: 12, dy: -7 })[0])).toEqual({ type: 0, dx: 12, dy: -7, data: 0, flags: 1 });
+    expect(toInputs({ c: 'mr', dx: 0, dy: 0 })).toEqual([]);
+    expect(ms(toInputs({ c: 'b', b: 'm', d: 1 })[0]).flags).toBe(0x0020);
+    expect(ms(toInputs({ c: 'b', b: 'm', d: 0 })[0]).flags).toBe(0x0040);
+    expect(ms(toInputs({ c: 'b', b: 'x1', d: 1 })[0])).toMatchObject({ data: 1, flags: 0x0080 });
+    expect(ms(toInputs({ c: 'b', b: 'x2', d: 0 })[0])).toMatchObject({ data: 2, flags: 0x0100 });
+  });
 });

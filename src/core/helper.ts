@@ -72,6 +72,9 @@ export class HelperSession {
   private ch: Channel;
   private pc: any = null;
   private dc: any = null;
+  private moveDc: any = null;
+  private lastMove: { c: 'm'; x: number; y: number } | null = null;
+  private moveDirty = false;
   private voice: Voice;
   private round = 0;
   private answer: string | null = null;
@@ -120,16 +123,30 @@ export class HelperSession {
       pc = this.pc = this.rtc.createPeer(this.servers);
       pc.ontrack = (e: any) => {
         if (e.track?.kind === 'video') {
+          // Minimize WebRTC jitter buffer / playout delay for snappy remote desktop response.
+          try {
+            if (e.receiver && 'playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+            if (e.receiver && 'jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
+          } catch {}
           this.stream = e.streams?.[0] ?? null;
           this.onChange?.();
         } else if (e.track?.kind === 'audio') {
+          try {
+            if (e.receiver && 'playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+          } catch {}
           this.audioTrack = e.track;
           this.onChange?.();
         }
       };
       pc.ondatachannel = (e: any) => {
-        this.dc = e.channel;
-        this.dc.onmessage = (m: any) => this.heard(m.data);
+        const ch = e.channel;
+        if (ch?.label === 'move') {
+          this.moveDc = ch;
+          ch.onmessage = (m: any) => this.heard(m.data);
+          return;
+        }
+        this.dc = ch;
+        ch.onmessage = (m: any) => this.heard(m.data);
       };
       pc.onconnectionstatechange = () => this.link();
       this.set('connecting');
@@ -181,6 +198,40 @@ export class HelperSession {
   }
 
   send(cmd: Command) {
+    if (cmd.c === 'm') {
+      this.lastMove = cmd;
+      this.moveDirty = true;
+      const fast = this.moveDc;
+      if (fast?.readyState === 'open') {
+        // Drop stale cursor frames instead of queuing behind a transient Wi-Fi spike.
+        if (typeof fast.bufferedAmount === 'number' && fast.bufferedAmount > 8192) return;
+        try {
+          fast.send(JSON.stringify(cmd));
+          return;
+        } catch {}
+      }
+      this.moveDirty = false;
+      this.tell(cmd);
+      return;
+    }
+    if (cmd.c === 'point') {
+      const fast = this.moveDc;
+      if (fast?.readyState === 'open') {
+        if (typeof fast.bufferedAmount === 'number' && fast.bufferedAmount > 8192) return;
+        try {
+          fast.send(JSON.stringify(cmd));
+          return;
+        } catch {}
+      }
+      this.tell(cmd);
+      return;
+    }
+    // Before a button click/release or wheel event, guarantee the remote cursor is at the
+    // exact latest coordinate on the ordered control channel.
+    if ((cmd.c === 'b' || cmd.c === 'w') && this.moveDirty && this.lastMove) {
+      this.moveDirty = false;
+      this.tell(this.lastMove);
+    }
     this.tell(cmd);
   }
 
@@ -203,7 +254,9 @@ export class HelperSession {
     this.voice.off();
     this.voiceOn = false;
     const pc = this.pc;
-    this.pc = this.dc = this.stream = this.audioTrack = null;
+    this.pc = this.dc = this.moveDc = this.stream = this.audioTrack = null;
+    this.lastMove = null;
+    this.moveDirty = false;
     this.gatherBy = 0;
     if (pc) setTimeout(() => pc.close(), 300);
     this.ch.close();

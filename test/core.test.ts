@@ -11,6 +11,7 @@ import { Home, HomeDeps } from '../src/core/home';
 import { Link, PairAsHelper, PairAsHome, readCode } from '../src/core/pairing';
 import type { Rtc } from '../src/core/peer';
 import { Relay } from '../src/core/relay';
+import { LiveTextDiff } from '../src/core/typing';
 
 const { RTCPeerConnection, nonstandard, MediaStream } = wrtc as any;
 const until = async (ok: () => unknown, ms = 15_000, what = 'condition') => {
@@ -409,5 +410,51 @@ describe('session', () => {
     expect(wire.length).toBeGreaterThan(20);
     const all = wire.join('\n');
     expect(all).not.toMatch(/Shreyas|candidate:|"k"|"sdp"/);
+  });
+
+  it('uses low-latency dual data channels and forwards raw keys, mouse buttons, relative moves, release, and live typing', async () => {
+    const t = await start({ info: () => ({ kind: 'windows', w: 1920, h: 1080, control: true }) });
+    await until(() => t.home.state === 'asked', 5000, 'asked');
+    t.home.accept();
+    await until(() => t.helper.state === 'live' && t.home.state === 'live', 15000, 'live');
+    await until(() => (t.helper as any).moveDc?.readyState === 'open' && (t.helper as any).dc?.readyState === 'open', 5000, 'dual channels');
+
+    // High-frequency move over unreliable 'move' channel + click flush on ordered 'control' channel
+    t.helper.send({ c: 'm', x: 0.25, y: 0.75 });
+    t.helper.send({ c: 'b', b: 'm', d: 1 });
+    t.helper.send({ c: 'b', b: 'm', d: 0 });
+    t.helper.send({ c: 'b', b: 'x1', d: 1 });
+    t.helper.send({ c: 'b', b: 'x1', d: 0 });
+    t.helper.send({ c: 'mr', dx: 15, dy: -10 });
+
+    // Multi-key simultaneous chord + release safety
+    t.helper.send({ c: 'key', k: 'ControlLeft', d: 1 });
+    t.helper.send({ c: 'key', k: 'ShiftLeft', d: 1 });
+    t.helper.send({ c: 'key', k: 'KeyA', d: 1 });
+    t.helper.send({ c: 'key', k: 'KeyA', d: 0 });
+    t.helper.send({ c: 'release' });
+
+    // Real-time typing diff over WebRTC
+    const diff = new LiveTextDiff((c) => t.helper.send(c));
+    diff.update('h');
+    diff.update('helo');
+    diff.update('hello');
+
+    await until(() => t.ran.some((c) => c.c === 'txt' && c.v === 'lo'), 5000, 'live typing');
+
+    expect(t.ran.some((c) => c.c === 'm' && c.x === 0.25 && c.y === 0.75)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'b' && c.b === 'm' && c.d === 1)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'b' && c.b === 'x1' && c.d === 1)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'mr' && c.dx === 15 && c.dy === -10)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'key' && c.k === 'ControlLeft' && c.d === 1)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'key' && c.k === 'ShiftLeft' && c.d === 1)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'key' && c.k === 'KeyA' && c.d === 1)).toBe(true);
+    expect(t.ran.some((c) => c.c === 'release')).toBe(true);
+    expect(t.ran.some((c) => c.c === 'txt' && c.v === 'h')).toBe(true);
+    expect(t.ran.some((c) => c.c === 'del')).toBe(true);
+    expect(t.ran.some((c) => c.c === 'txt' && c.v === 'lo')).toBe(true);
+
+    t.helper.end();
+    await until(() => t.home.state === 'idle', 3000, 'end');
   });
 });

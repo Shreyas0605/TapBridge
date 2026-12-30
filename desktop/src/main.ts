@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
 import { parseCommand } from '../../src/core/commands';
+import { KeyboardHook } from './hook';
 import { perform, releaseAll } from './input';
 
 let win: BrowserWindow | null = null;
@@ -12,6 +13,33 @@ let active = false;
 let quitting = false;
 let windowMode: 'home' | 'android' | 'windows' = 'home';
 let savedHomeBounds: Electron.Rectangle | null = null;
+let captureWanted = false;
+
+const kbHook = new KeyboardHook({
+  onKey: (code, down) => {
+    win?.webContents.send('remote-key', code, down);
+  },
+  onEscape: () => {
+    captureWanted = false;
+    syncHook(true);
+    if (win?.isFullScreen()) win.setFullScreen(false);
+    win?.webContents.send('capture-escape');
+  },
+});
+
+function syncHook(releaseIfStopping = false) {
+  const shouldRun = captureWanted && !quitting && !!win && win.isVisible() && !win.isMinimized() && win.isFocused();
+  if (shouldRun) {
+    kbHook.start();
+  } else {
+    const released = kbHook.stop();
+    if (releaseIfStopping && released.length) {
+      for (const code of released) {
+        win?.webContents.send('remote-key', code, false);
+      }
+    }
+  }
+}
 
 const file = () => path.join(app.getPath('userData'), 'tapbridge.dat');
 const icon = () => nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'));
@@ -35,7 +63,24 @@ function createWindow(hidden: boolean) {
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('focus', () => syncHook());
+  win.on('blur', () => {
+    syncHook(true);
+    win?.webContents.send('blur-release');
+  });
+  win.on('minimize', () => {
+    syncHook(true);
+    win?.webContents.send('blur-release');
+  });
+  win.on('hide', () => {
+    syncHook(true);
+    win?.webContents.send('blur-release');
+  });
+  win.on('leave-full-screen', () => win?.webContents.send('fullscreen', false));
+  win.on('enter-full-screen', () => win?.webContents.send('fullscreen', true));
   win.on('close', (e) => {
+    captureWanted = false;
+    syncHook(true);
     if (quitting) return;
     e.preventDefault();
     win?.hide();
@@ -84,7 +129,12 @@ function closeBanner() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', show);
-  app.on('before-quit', () => (quitting = true));
+  app.on('before-quit', () => {
+    quitting = true;
+    captureWanted = false;
+    kbHook.stop();
+    releaseAll();
+  });
   app.on('window-all-closed', () => {});
 
   app.whenReady().then(() => {
@@ -149,11 +199,30 @@ else {
     });
     ipcMain.on('resize', (e, mode) => {
       if (!own(e)) return;
-      if (mode === 'home' || mode === 'android' || mode === 'windows') resizeForMode(mode);
+      if (mode === 'home' || mode === 'android' || mode === 'windows') {
+        if (mode === 'home') {
+          captureWanted = false;
+          syncHook(true);
+          if (win?.isFullScreen()) win.setFullScreen(false);
+        }
+        resizeForMode(mode);
+      }
+    });
+    ipcMain.handle('setCapture', (e, on) => {
+      if (!own(e)) return false;
+      captureWanted = !!on;
+      syncHook(true);
+      return kbHook.active;
+    });
+    ipcMain.on('setFullscreen', (e, on) => {
+      if (!own(e) || !win) return;
+      win.setFullScreen(!!on);
     });
     ipcMain.on('stop', () => {
       // Control is cut here first, then the window tidies up.
       active = false;
+      captureWanted = false;
+      kbHook.stop();
       releaseAll();
       closeBanner();
       win?.webContents.send('stop');

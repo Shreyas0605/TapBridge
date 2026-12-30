@@ -1,4 +1,5 @@
-import type { Command, PcKey } from '../../src/core/commands';
+import type { Command, KeyCode, MouseButton, PcKey } from '../../src/core/commands';
+import { isKeyCode } from '../../src/core/keys';
 
 export interface Rect {
   x: number;
@@ -35,6 +36,24 @@ export function toNorm(localX: number, localY: number, rect: Rect): { x: number;
     x: r4(clamp((localX - rect.x) / rect.w, 0, 1)),
     y: r4(clamp((localY - rect.y) / rect.h, 0, 1)),
   };
+}
+
+/** Maps a DOM MouseEvent/PointerEvent `button` index into a remote MouseButton. */
+export function mouseButtonFromDom(button: number): MouseButton | null {
+  switch (button) {
+    case 0: return 'l';
+    case 1: return 'm';
+    case 2: return 'r';
+    case 3: return 'x1';
+    case 4: return 'x2';
+    default: return null;
+  }
+}
+
+/** Maps a DOM KeyboardEvent.code (physical key) directly into a raw key down/up command. */
+export function codeToKeyCommand(code: string, down: boolean): Command | null {
+  if (!code || !isKeyCode(code)) return null;
+  return { c: 'key', k: code as KeyCode, d: down ? 1 : 0 };
 }
 
 /** Scales WheelEvent deltas into pixel-like units. */
@@ -116,7 +135,7 @@ const isPrintable = (k: string) => {
   return code >= 0x20 && code !== 0x7f;
 };
 
-/** Maps a keyboard event on the laptop viewer to a Windows remote command. */
+/** Maps a keyboard event on the laptop viewer to a Windows remote command (fallback/shortcut helper). */
 export function keyToPcCommand(e: KeyLike): Command | null {
   if (e.isComposing) return null;
   const k = e.key;

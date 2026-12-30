@@ -1,6 +1,6 @@
 import jsQR from 'jsqr';
 import qrcode from 'qrcode-generator';
-import type { Command, Info, PcKey, PhoneKey } from '../../src/core/commands';
+import type { Command, Info, KeyCode, MouseButton, PcKey, PhoneKey } from '../../src/core/commands';
 import { HelperSession, Presence } from '../../src/core/helper';
 import { Home } from '../../src/core/home';
 import { Link, PairAsHelper, PairAsHome, readCode } from '../../src/core/pairing';
@@ -8,8 +8,9 @@ import type { IceServer, Rtc } from '../../src/core/peer';
 import { STUN } from '../../src/core/peer';
 import { PUBLIC_RELAYS, Relay } from '../../src/core/relay';
 import { PhoneTouch } from '../../src/core/touch';
+import { LiveTextDiff } from '../../src/core/typing';
 import { Key, Lang, LANGS, text } from '../../src/ui/i18n';
-import { keyToAndroidCommand, keyToPcCommand, toNorm, videoRect, wheelToPc, wheelToPhone } from './remote-input';
+import { codeToKeyCommand, keyToAndroidCommand, keyToPcCommand, mouseButtonFromDom, toNorm, videoRect, wheelToPc, wheelToPhone } from './remote-input';
 
 declare const pc: {
   load(): Promise<{ saved: Partial<Saved> | null; name: string; locale: string; screen: { w: number; h: number }; login: boolean }>;
@@ -25,10 +26,16 @@ declare const pc: {
   paste(): Promise<string>;
   openLink(url: string): void;
   resize(mode: 'home' | 'android' | 'windows'): void;
+  setCapture(on: boolean): Promise<boolean>;
+  setFullscreen(on: boolean): void;
   stop(): void;
   onStop(f: () => void): void;
   onScreen(f: (s: { w: number; h: number }) => void): void;
   onLabels(f: (l: unknown) => void): void;
+  onRemoteKey(f: (code: string, down: boolean) => void): void;
+  onCaptureEscape(f: () => void): void;
+  onBlurRelease(f: () => void): void;
+  onFullscreen(f: (on: boolean) => void): void;
 };
 
 interface Turn {
@@ -104,7 +111,13 @@ const PC = {
   kindPhone: { en: 'Android phone', kn: 'Android ಫೋನ್', te: 'Android ఫోన్', hi: 'Android फ़ोन' },
   kindPc: { en: 'Windows PC', kn: 'Windows PC', te: 'Windows PC', hi: 'Windows PC' },
   hintAndroid: { en: 'Right-click = Back · Scroll = Swipe · Hold = Long press', kn: 'ರೈಟ್-ಕ್ಲಿಕ್ = ಹಿಂದೆ · ಸ್ಕ್ರಾಲ್ = ಸ್ವೈಪ್', te: 'రైట్-క్లిక్ = వెనుకకు · స్క్రోల్ = స్వైప్', hi: 'राइट-क्लिक = पीछे · स्क्रॉल = स्वाइप' },
-  hintPc: { en: 'Direct mouse & keyboard active', kn: 'ಮೌಸ್ ಮತ್ತು ಕೀಬೋರ್ಡ್ ಸಕ್ರಿಯ', te: 'మౌస్ & కీబోర్డ్ సక్రియం', hi: 'माउस और कीबोर्ड सक्रिय' },
+  hintPc: { en: 'Full control ON · Ctrl+Alt+End to release', kn: 'ಪೂರ್ಣ ನಿಯಂತ್ರಣ ಸಕ್ರಿಯ · Ctrl+Alt+End ಬಿಡುಗಡೆಗೆ', te: 'పూర్తి నియంత్రణ ఆన్ · Ctrl+Alt+End వదలడానికి', hi: 'पूर्ण नियंत्रण चालू · Ctrl+Alt+End छोड़ने के लिए' },
+  hintPcPaused: { en: 'Control paused · Click screen or toggle Full control', kn: 'ನಿಯಂತ್ರಣ ವಿರಾಮ', te: 'నియంత్రణ ఆపబడింది', hi: 'नियंत्रण रुका हुआ' },
+  fullControl: { en: 'Takeover', kn: 'ನಿಯಂತ್ರಣ', te: 'నియంత్రణ', hi: 'कंट्रोल' },
+  fullscreen: { en: 'Fullscreen', kn: 'ಪೂರ್ಣಪರದೆ', te: 'పూర్తిస్క్రీన్', hi: 'फुलस्क्रीन' },
+  pointerLock: { en: 'Lock mouse', kn: 'ಮೌಸ್ ಲಾಕ್', te: 'మౌస్ లాక్', hi: 'माउस लॉक' },
+  clear: { en: 'Clear', kn: 'ತೆರವು', te: 'క్లియర్', hi: 'साफ़ करें' },
+  liveTypePlaceholder: { en: 'Type here — updates live', kn: 'ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ — ತಕ್ಷಣ ಕಾಣಿಸುತ್ತದೆ', te: 'ఇక్కడ టైప్ చేయండి — వెంటనే కనిపిస్తుంది', hi: 'यहाँ टाइप करें — तुरंत दिखेगा' },
   pasteLocal: { en: 'Paste mine', kn: 'ನನ್ನದು ಪೇಸ್ಟ್', te: 'నాది పేస్ట్', hi: 'मेरा पेस्ट' },
   pcName: { en: 'This PC’s name', kn: 'ಈ ಕಂಪ್ಯೂಟರ್ ಹೆಸರು', te: 'ఈ కంప్యూటర్ పేరు', hi: 'इस कंप्यूटर का नाम' },
   back: { en: 'Back', kn: 'ಹಿಂದೆ', te: 'వెనుకకు', hi: 'वापस' },
@@ -139,6 +152,10 @@ const SVG_ICONS = {
   del: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
   enter: 'M19 6v6H6M10 8l-4 4 4 4',
   plus: 'M12 5v14M5 12h14',
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z',
 } as const;
 type IconName = keyof typeof SVG_ICONS;
 
@@ -187,11 +204,17 @@ let helping: Link | null = null;
 
 let viewerPanel: 'none' | 'type' | 'keys' = 'none';
 let pointing = false;
+let fullControl = true;
+let hookActive = false;
+let isFullscreen = false;
+let chromeOpen = false;
+let chromeHideTimer: number | null = null;
 let viewerRefs: {
   session: HelperSession;
   root: HTMLElement;
   dot: HTMLElement;
   title: HTMLElement;
+  badge: HTMLElement;
   hint: HTMLElement;
   note: HTMLElement;
   stage: HTMLElement;
@@ -206,11 +229,39 @@ let viewerRefs: {
   panelKey: string;
   touch: PhoneTouch;
   touchTimer: number | null;
-  pointerDown: 'none' | 'l' | 'r';
-  moveRaf: number;
-  pendingMove: { x: number; y: number } | null;
+  heldButtons: Set<MouseButton>;
+  captureSynced: boolean | null;
   releaseMove: () => void;
 } | null = null;
+
+function syncCaptureState() {
+  const vr = viewerRefs;
+  const want =
+    !!vr &&
+    vr.kind === 'windows' &&
+    fullControl &&
+    viewerPanel !== 'type' &&
+    (vr.session.state === 'live' || vr.session.state === 'reconnecting');
+  if (vr && vr.captureSynced === want) return;
+  if (vr) vr.captureSynced = want;
+  void pc.setCapture(want).then((active) => {
+    hookActive = active;
+    if (viewerRefs) syncViewer(viewerRefs.session);
+  });
+}
+
+function revealChrome(ms = 2400) {
+  chromeOpen = true;
+  if (viewerRefs) viewerRefs.root.classList.add('chrome-open');
+  if (chromeHideTimer !== null) clearTimeout(chromeHideTimer);
+  chromeHideTimer = window.setTimeout(() => {
+    chromeHideTimer = null;
+    if (isFullscreen && fullControl && viewerPanel === 'none') {
+      chromeOpen = false;
+      viewerRefs?.root.classList.remove('chrome-open');
+    }
+  }, ms);
+}
 
 let currentWinMode: 'home' | 'android' | 'windows' = 'home';
 
@@ -408,18 +459,24 @@ function help(l: Link) {
   helping = l;
   viewerPanel = 'none';
   pointing = false;
+  fullControl = true;
   session = new HelperSession(relay, rtc, l, servers());
   session.onChange = draw;
   draw();
 }
 
 function leaveSession() {
+  if (session && session.state !== 'ended') session.send({ c: 'release' });
   destroyViewer();
   if (session && session.state !== 'ended') session.end();
   session = null;
   helping = null;
   viewerPanel = 'none';
   pointing = false;
+  fullControl = true;
+  hookActive = false;
+  if (isFullscreen) pc.setFullscreen(false);
+  void pc.setCapture(false);
   setWinMode('home');
   draw();
 }
@@ -435,11 +492,18 @@ function destroyViewer() {
   const vr = viewerRefs;
   if (!vr) return;
   if (vr.touchTimer !== null) clearInterval(vr.touchTimer);
-  if (vr.moveRaf) cancelAnimationFrame(vr.moveRaf);
+  if (chromeHideTimer !== null) {
+    clearTimeout(chromeHideTimer);
+    chromeHideTimer = null;
+  }
+  if (document.pointerLockElement === vr.stage) document.exitPointerLock?.();
   vr.releaseMove();
+  vr.root.classList.remove('viewer-mode', 'is-fs', 'chrome-open');
   vr.video.srcObject = null;
   vr.audio.srcObject = null;
   viewerRefs = null;
+  hookActive = false;
+  void pc.setCapture(false);
 }
 
 function viewerRectOf(vr: NonNullable<typeof viewerRefs>) {
@@ -453,11 +517,14 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
   const root = document.getElementById('app')!;
   const dot = el('span', { class: 'dot' });
   const title = el('span', {}, helping?.name ?? '');
+  const badge = el('span', { class: 'badge', style: 'display:none' });
   const hint = el('span', { class: 'hint' });
-  const top = el('div', { class: 'viewer-top' }, el('div', { class: 'who' }, dot, title), hint);
+  const top = el('div', { class: 'viewer-top' }, el('div', { class: 'who' }, dot, title, badge), hint);
+  const fsTrigger = el('div', { class: 'fs-trigger' });
+  fsTrigger.addEventListener('pointerenter', () => revealChrome(2800));
   const note = el('div', { class: 'viewer-note', style: 'display:none' });
 
-  const video = el('video', { autoplay: true, playsinline: true, muted: true }) as HTMLVideoElement;
+  const video = el('video', { autoplay: true, playsinline: true, muted: true, disablePictureInPicture: true }) as HTMLVideoElement;
   const audio = el('audio', { autoplay: true }) as HTMLAudioElement;
   const wait = el('div', { class: 'waiting-video' }, el('div', { class: 'spinner' }));
   const stage = el('div', { class: 'viewer-stage', tabindex: '0' }, video, audio, wait);
@@ -470,6 +537,7 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
     root,
     dot,
     title,
+    badge,
     hint,
     note,
     stage,
@@ -490,9 +558,8 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
       (c) => s.send(c)
     ),
     touchTimer: null,
-    pointerDown: 'none',
-    moveRaf: 0,
-    pendingMove: null,
+    heldButtons: new Set<MouseButton>(),
+    captureSynced: null,
     releaseMove: () => {},
   };
 
@@ -503,19 +570,14 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
     }
   };
 
-  const flushMove = () => {
-    vr.moveRaf = 0;
-    if (!vr.pendingMove) return;
-    s.send({ c: 'm', x: vr.pendingMove.x, y: vr.pendingMove.y });
-    vr.pendingMove = null;
-  };
-
   const releaseAllHeld = () => {
     stopTouchTimer();
     vr.touch.cancel();
-    if (vr.pointerDown !== 'none') {
-      s.send({ c: 'b', b: vr.pointerDown, d: 0 });
-      vr.pointerDown = 'none';
+    if (vr.kind === 'windows') {
+      vr.heldButtons.clear();
+      s.send({ c: 'release' });
+    } else if (vr.heldButtons.size > 0) {
+      vr.heldButtons.clear();
     }
   };
 
@@ -523,32 +585,54 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
   const onVis = () => {
     if (document.hidden) releaseAllHeld();
   };
+  const onPointerLockChange = () => {
+    if (viewerRefs === vr) syncViewer(s);
+  };
+  const onCompositionEnd = (e: CompositionEvent) => {
+    if (vr.kind === 'windows' && fullControl && e.data) {
+      s.send({ c: 'txt', v: e.data.slice(0, 4000) });
+    }
+  };
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVis);
+  document.addEventListener('pointerlockchange', onPointerLockChange);
+  stage.addEventListener('compositionend', onCompositionEnd);
   vr.releaseMove = () => {
     window.removeEventListener('blur', onBlur);
     document.removeEventListener('visibilitychange', onVis);
+    document.removeEventListener('pointerlockchange', onPointerLockChange);
+    stage.removeEventListener('compositionend', onCompositionEnd);
   };
 
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
 
   stage.addEventListener('pointerdown', (e) => {
     stage.focus({ preventScroll: true });
+    if (vr.kind === 'windows') {
+      if (!fullControl && viewerPanel !== 'type') {
+        fullControl = true;
+        syncCaptureState();
+        syncViewer(s);
+      }
+      const btn = mouseButtonFromDom(e.button);
+      if (!btn) return;
+      if (document.pointerLockElement !== stage) {
+        const { box, rect } = viewerRectOf(vr);
+        const norm = toNorm(e.clientX - box.left, e.clientY - box.top, rect);
+        if (!norm) return;
+        stage.setPointerCapture(e.pointerId);
+        s.send({ c: 'm', x: norm.x, y: norm.y });
+      }
+      vr.heldButtons.add(btn);
+      s.send({ c: 'b', b: btn, d: 1 });
+      return;
+    }
+
     const { box, rect } = viewerRectOf(vr);
     const lx = e.clientX - box.left;
     const ly = e.clientY - box.top;
     const norm = toNorm(lx, ly, rect);
     if (!norm) return;
-
-    if (vr.kind === 'windows') {
-      const btn: 'l' | 'r' | null = e.button === 0 ? 'l' : e.button === 2 ? 'r' : null;
-      if (!btn) return;
-      stage.setPointerCapture(e.pointerId);
-      vr.pointerDown = btn;
-      s.send({ c: 'm', x: norm.x, y: norm.y });
-      s.send({ c: 'b', b: btn, d: 1 });
-      return;
-    }
 
     // Android mode
     if (e.button === 2) {
@@ -567,18 +651,27 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
   });
 
   stage.addEventListener('pointermove', (e) => {
+    if (isFullscreen && e.clientY <= 6) revealChrome(2800);
+
+    if (vr.kind === 'windows') {
+      if (document.pointerLockElement === stage) {
+        const dx = Math.round(e.movementX);
+        const dy = Math.round(e.movementY);
+        if (dx || dy) s.send({ c: 'mr', dx, dy });
+        return;
+      }
+      const { box, rect } = viewerRectOf(vr);
+      const norm = toNorm(e.clientX - box.left, e.clientY - box.top, rect);
+      // Send cursor position immediately with zero RAF delay for lowest latency.
+      if (norm) s.send({ c: 'm', x: norm.x, y: norm.y });
+      return;
+    }
+
     const { box, rect } = viewerRectOf(vr);
     const lx = e.clientX - box.left;
     const ly = e.clientY - box.top;
     const norm = toNorm(lx, ly, rect);
     if (!norm) return;
-
-    if (vr.kind === 'windows') {
-      vr.pendingMove = norm;
-      if (!vr.moveRaf) vr.moveRaf = requestAnimationFrame(flushMove);
-      return;
-    }
-
     if (pointing && e.buttons & 1) {
       s.send({ c: 'point', x: norm.x, y: norm.y });
       return;
@@ -588,12 +681,19 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
 
   const endPointer = (e: PointerEvent, cancel: boolean) => {
     if (vr.kind === 'windows') {
-      if (vr.pointerDown !== 'none') {
-        const { box, rect } = viewerRectOf(vr);
-        const norm = toNorm(e.clientX - box.left, e.clientY - box.top, rect);
-        if (norm) s.send({ c: 'm', x: norm.x, y: norm.y });
-        s.send({ c: 'b', b: vr.pointerDown, d: 0 });
-        vr.pointerDown = 'none';
+      if (cancel) {
+        vr.heldButtons.clear();
+        s.send({ c: 'release' });
+        return;
+      }
+      const btn = mouseButtonFromDom(e.button);
+      if (btn && vr.heldButtons.delete(btn)) {
+        if (document.pointerLockElement !== stage) {
+          const { box, rect } = viewerRectOf(vr);
+          const norm = toNorm(e.clientX - box.left, e.clientY - box.top, rect);
+          if (norm) s.send({ c: 'm', x: norm.x, y: norm.y });
+        }
+        s.send({ c: 'b', b: btn, d: 0 });
       }
       return;
     }
@@ -620,10 +720,41 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
 
   stage.addEventListener('keydown', (e) => {
     if (vr.kind === 'windows') {
-      const cmd = keyToPcCommand(e);
+      if (!fullControl) {
+        // Fallback shortcut forwarding when full takeover is paused.
+        const cmd = keyToPcCommand(e);
+        if (cmd) {
+          e.preventDefault();
+          s.send(cmd);
+        }
+        return;
+      }
+      if (e.isComposing) return;
+      // Built-in escape hatch (also handled in the Win32 hook).
+      if (e.ctrlKey && e.altKey && e.code === 'End') {
+        e.preventDefault();
+        fullControl = false;
+        s.send({ c: 'release' });
+        syncCaptureState();
+        if (isFullscreen) pc.setFullscreen(false);
+        syncViewer(s);
+        return;
+      }
+      // If the Win32 low-level hook is active, it already forwards physical key events.
+      if (hookActive) {
+        e.preventDefault();
+        return;
+      }
+      const cmd = codeToKeyCommand(e.code, true);
       if (cmd) {
         e.preventDefault();
         s.send(cmd);
+        return;
+      }
+      const fallback = keyToPcCommand(e);
+      if (fallback) {
+        e.preventDefault();
+        s.send(fallback);
       }
       return;
     }
@@ -642,8 +773,17 @@ function createViewer(s: HelperSession): NonNullable<typeof viewerRefs> {
     }
   });
 
+  stage.addEventListener('keyup', (e) => {
+    if (vr.kind !== 'windows' || !fullControl || hookActive || e.isComposing) return;
+    const cmd = codeToKeyCommand(e.code, false);
+    if (cmd) {
+      e.preventDefault();
+      s.send(cmd);
+    }
+  });
+
   root.classList.add('viewer-mode');
-  root.replaceChildren(top, note, stage, extra, bar);
+  root.replaceChildren(fsTrigger, top, note, stage, extra, bar);
   stage.focus({ preventScroll: true });
   return vr;
 }
@@ -661,12 +801,26 @@ function syncViewer(s: HelperSession) {
   const kind = s.info?.kind ?? helping?.kind ?? 'android';
   vr.kind = kind;
   setWinMode(kind);
+  syncCaptureState();
 
+  const isLocked = document.pointerLockElement === vr.stage;
   const reconnecting = s.state === 'reconnecting';
   vr.dot.className = reconnecting ? 'dot warn' : 'dot';
   vr.title.textContent = helping?.name ?? '';
-  vr.hint.textContent = kind === 'windows' ? p('hintPc') : p('hintAndroid');
+  if (kind === 'windows') {
+    vr.badge.style.display = 'inline-block';
+    vr.badge.className = fullControl ? 'badge' : 'badge off';
+    vr.badge.textContent = fullControl ? (hookActive ? 'Full Control' : 'Direct Keys') : 'Paused';
+    vr.hint.textContent = fullControl ? p('hintPc') : p('hintPcPaused');
+  } else {
+    vr.badge.style.display = 'none';
+    vr.hint.textContent = p('hintAndroid');
+  }
+  vr.root.classList.toggle('is-fs', isFullscreen);
+  vr.root.classList.toggle('chrome-open', !isFullscreen || chromeOpen || !fullControl || viewerPanel !== 'none');
   vr.stage.classList.toggle('pointing', pointing && kind === 'android');
+  // Hide local cursor when controlling a Windows PC so only the receiver's hardware cursor shows.
+  vr.stage.classList.toggle('hide-cursor', kind === 'windows' && fullControl && viewerPanel !== 'type');
 
   if (reconnecting) {
     vr.note.textContent = t('again');
@@ -692,7 +846,7 @@ function syncViewer(s: HelperSession) {
   }
 
   // Only rebuild panel/toolbar when state affecting them changes, preserving input focus!
-  const panelKey = `${saved.lang}|${kind}|${viewerPanel}|${pointing}|${s.voiceOn}`;
+  const panelKey = `${saved.lang}|${kind}|${viewerPanel}|${pointing}|${s.voiceOn}|${fullControl}|${isFullscreen}|${isLocked}`;
   if (vr.panelKey !== panelKey) {
     vr.panelKey = panelKey;
     const prevType = vr.extra.querySelector('input') as HTMLInputElement | null;
@@ -711,22 +865,37 @@ function syncViewer(s: HelperSession) {
     } else if (viewerPanel === 'type') {
       const input = el('input', {
         type: 'text',
-        placeholder: t('typeHere'),
+        placeholder: p('liveTypePlaceholder'),
         maxlength: '4000',
-        'aria-label': t('typeHere'),
+        'aria-label': p('liveTypePlaceholder'),
       }) as HTMLInputElement;
+      const diff = new LiveTextDiff((c) => s.send(c));
       input.value = keepVal;
-      const sendText = () => {
-        if (input.value) s.send({ c: 'txt', v: input.value });
-        input.value = '';
-        input.focus();
-      };
+      diff.reset(keepVal);
+      input.addEventListener('input', (e) => {
+        if ((e as InputEvent).isComposing) return;
+        diff.update(input.value);
+      });
+      input.addEventListener('compositionend', () => {
+        diff.update(input.value);
+      });
       input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
         if (e.key === 'Enter') {
           e.preventDefault();
-          sendText();
+          s.send({ c: 'enter' });
+          input.value = '';
+          diff.reset('');
+        } else if (e.key === 'Backspace' && input.value.length === 0) {
+          e.preventDefault();
+          s.send({ c: 'del' });
         }
       });
+      const clearLocal = () => {
+        input.value = '';
+        diff.reset('');
+        input.focus();
+      };
       vr.extra.replaceChildren(
         el(
           'div',
@@ -738,8 +907,8 @@ function syncViewer(s: HelperSession) {
             input.focus();
           }, 'sm'),
           el('button', { class: 'sm icon-only', title: 'Backspace', 'aria-label': 'Backspace', onclick: () => { s.send({ c: 'del' }); input.focus(); } }, svgIcon('del', 18)),
-          el('button', { class: 'sm icon-only', title: 'Enter', 'aria-label': 'Enter', onclick: () => { s.send({ c: 'enter' }); input.focus(); } }, svgIcon('enter', 18)),
-          button(t('send'), sendText, 'go sm')
+          el('button', { class: 'sm icon-only', title: 'Enter', 'aria-label': 'Enter', onclick: () => { s.send({ c: 'enter' }); input.value = ''; diff.reset(''); input.focus(); } }, svgIcon('enter', 18)),
+          button(p('clear'), clearLocal, 'sm')
         )
       );
       setTimeout(() => input.focus(), 0);
@@ -749,6 +918,7 @@ function syncViewer(s: HelperSession) {
 
     const togglePanel = (next: 'type' | 'keys') => {
       viewerPanel = viewerPanel === next ? 'none' : next;
+      syncCaptureState();
       draw();
     };
     const phoneKey = (k: PhoneKey) => () => {
@@ -758,6 +928,21 @@ function syncViewer(s: HelperSession) {
 
     if (kind === 'windows') {
       vr.bar.replaceChildren(
+        toolBtn('shield', p('fullControl'), () => {
+          fullControl = !fullControl;
+          if (!fullControl) s.send({ c: 'release' });
+          syncCaptureState();
+          vr.stage.focus({ preventScroll: true });
+          draw();
+        }, fullControl ? 'on' : ''),
+        toolBtn(isFullscreen ? 'shrink' : 'expand', p('fullscreen'), () => {
+          pc.setFullscreen(!isFullscreen);
+          vr.stage.focus({ preventScroll: true });
+        }, isFullscreen ? 'on' : ''),
+        toolBtn('lock', p('pointerLock'), () => {
+          if (document.pointerLockElement === vr.stage) document.exitPointerLock?.();
+          else vr.stage.requestPointerLock?.();
+        }, isLocked ? 'on' : ''),
         toolBtn('keys', t('kKeys'), () => togglePanel('keys'), viewerPanel === 'keys' ? 'on' : ''),
         toolBtn('type', t('kType'), () => togglePanel('type'), viewerPanel === 'type' ? 'on' : ''),
         toolBtn('mic', t('kTalk'), () => { s.setVoice(!s.voiceOn); draw(); }, s.voiceOn ? 'on' : ''),
@@ -1151,7 +1336,7 @@ async function main() {
             navigator.mediaDevices
               .getDisplayMedia({
                 audio: false,
-                video: { cursor: 'never', frameRate: { max: 24 }, width: { max: Math.round(size.w * k) }, height: { max: Math.round(size.h * k) } } as MediaTrackConstraints,
+                video: { cursor: 'always', frameRate: { ideal: 60, max: 60 }, width: { max: Math.round(size.w * k) }, height: { max: Math.round(size.h * k) } } as MediaTrackConstraints,
               })
               .then(ok, no);
           pc.share();
@@ -1181,6 +1366,32 @@ async function main() {
   pc.onScreen((s) => {
     size = s;
     home.sendInfo();
+  });
+  pc.onRemoteKey((code, down) => {
+    if (!session || viewerRefs?.kind !== 'windows') return;
+    if (session.state !== 'live' && session.state !== 'reconnecting') return;
+    session.send({ c: 'key', k: code as KeyCode, d: down ? 1 : 0 });
+  });
+  pc.onCaptureEscape(() => {
+    fullControl = false;
+    hookActive = false;
+    if (viewerRefs && viewerRefs.kind === 'windows') {
+      viewerRefs.captureSynced = false;
+      session?.send({ c: 'release' });
+      syncViewer(viewerRefs.session);
+    }
+  });
+  pc.onBlurRelease(() => {
+    if (viewerRefs && viewerRefs.kind === 'windows') {
+      viewerRefs.heldButtons.clear();
+      session?.send({ c: 'release' });
+    }
+  });
+  pc.onFullscreen((on) => {
+    isFullscreen = on;
+    if (on) revealChrome(2200);
+    else chromeOpen = true;
+    if (viewerRefs) syncViewer(viewerRefs.session);
   });
   setInterval(() => {
     relay.tick();

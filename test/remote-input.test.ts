@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PC_KEYS, parseCommand } from '../src/core/commands';
 import { toInputs } from '../desktop/src/input';
-import { keyToAndroidCommand, keyToPcCommand, toNorm, videoRect, wheelToPc, wheelToPhone } from '../desktop/src/remote-input';
+import { codeToKeyCommand, keyToAndroidCommand, keyToPcCommand, mouseButtonFromDom, toNorm, videoRect, wheelToPc, wheelToPhone } from '../desktop/src/remote-input';
 
 const kb = (b: Buffer) => ({ type: b.readUInt32LE(0), vk: b.readUInt16LE(8), scan: b.readUInt16LE(10), flags: b.readUInt32LE(12) });
 const k = (key: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean; isComposing: boolean }> = {}) => ({
@@ -30,25 +30,22 @@ describe('videoRect and toNorm', () => {
 
 describe('wheel conversion', () => {
   it('maps browser wheel deltas to Windows WHEEL/HWHEEL signs', () => {
-    // Scroll down in browser (deltaY > 0) -> negative dy in Win32 WHEEL.
     expect(wheelToPc(0, 100)).toEqual({ c: 'w', dx: 0, dy: -120 });
     expect(wheelToPc(0, -100)).toEqual({ c: 'w', dx: 0, dy: 120 });
-    // Scroll right in browser (deltaX > 0) -> negative dx in Command (input.ts negates dx again for HWHEEL).
     expect(wheelToPc(100, 0)).toEqual({ c: 'w', dx: -120, dy: 0 });
-    expect(wheelToPc(0, 3, 1)).toEqual({ c: 'w', dx: 0, dy: -144 }); // DOM_DELTA_LINE
+    expect(wheelToPc(0, 3, 1)).toEqual({ c: 'w', dx: 0, dy: -144 });
     expect(wheelToPc(0, 0)).toBeNull();
   });
   it('maps browser wheel deltas to clamped Android swipe gestures', () => {
     const down = wheelToPhone(0.5, 0.5, 180) as any;
     expect(down.c).toBe('g');
-    expect(down.s[0].p[1]).toBeGreaterThan(down.s[0].p[3]); // finger moves up when scrolling down
+    expect(down.s[0].p[1]).toBeGreaterThan(down.s[0].p[3]);
     expect(parseCommand(down)).not.toBeNull();
 
     const up = wheelToPhone(0.5, 0.5, -180) as any;
-    expect(up.s[0].p[1]).toBeLessThan(up.s[0].p[3]); // finger moves down when scrolling up
+    expect(up.s[0].p[1]).toBeLessThan(up.s[0].p[3]);
     expect(parseCommand(up)).not.toBeNull();
 
-    // Near edges still stays inside safe bounds
     const edge = wheelToPhone(0.5, 0.1, 500) as any;
     expect(edge.s[0].p[1]).toBeGreaterThanOrEqual(0.08);
     expect(edge.s[0].p[3]).toBeGreaterThanOrEqual(0.08);
@@ -102,5 +99,18 @@ describe('keyboard mapping', () => {
       [0x09, 2],
       [0x10, 2],
     ]);
+  });
+
+  it('maps physical key codes and all DOM mouse buttons', () => {
+    expect(codeToKeyCommand('KeyW', true)).toEqual({ c: 'key', k: 'KeyW', d: 1 });
+    expect(codeToKeyCommand('ShiftRight', false)).toEqual({ c: 'key', k: 'ShiftRight', d: 0 });
+    expect(codeToKeyCommand('', true)).toBeNull();
+    expect(codeToKeyCommand('UnknownKey', true)).toBeNull();
+    expect(mouseButtonFromDom(0)).toBe('l');
+    expect(mouseButtonFromDom(1)).toBe('m');
+    expect(mouseButtonFromDom(2)).toBe('r');
+    expect(mouseButtonFromDom(3)).toBe('x1');
+    expect(mouseButtonFromDom(4)).toBe('x2');
+    expect(mouseButtonFromDom(9)).toBeNull();
   });
 });

@@ -52,6 +52,7 @@ export class Home {
   private done: string[] = [];
   private pc: any = null;
   private dc: any = null;
+  private moveDc: any = null;
   private cap: Capture | null = null;
   private voice: Voice | null = null;
   private round = 0;
@@ -169,6 +170,10 @@ export class Home {
       const dc = (this.dc = pc.createDataChannel('control', { ordered: true }));
       dc.onmessage = (e: any) => this.run === run && this.command(e.data);
       dc.onopen = () => this.run === run && this.sendInfo();
+      // Unordered, unreliable channel for high-frequency mouse moves/pointers so one dropped
+      // packet never stalls clicks, keys, or subsequent cursor frames (zero HOL blocking).
+      const moveDc = (this.moveDc = pc.createDataChannel('move', { ordered: false, maxRetransmits: 0 }));
+      moveDc.onmessage = (e: any) => this.run === run && this.command(e.data);
       pc.onconnectionstatechange = () => this.run === run && this.link();
       await this.makeOffer(run, false);
     } catch {
@@ -253,7 +258,7 @@ export class Home {
     this.voice?.off();
     if (this.voiceOn) this.deps.voice(false);
     this.voiceOn = false;
-    this.voice = this.pc = this.dc = this.cap = this.offer = null;
+    this.voice = this.pc = this.dc = this.moveDc = this.cap = this.offer = null;
     this.gatherBy = 0;
     cap?.stop();
     // Give the goodbye a moment to leave before closing the line. Done from tick()
@@ -298,15 +303,19 @@ export class Home {
     this.onChange?.();
   }
 
-  /** Text on a screen needs sharpness more than smoothness. */
+  /** Keep text sharp while maximizing framerate & bitrate headroom for low latency. */
   private async tune(pc: any) {
     try {
       const s = pc.getSenders().find((x: any) => x.track?.kind === 'video');
+      if (!s) return;
       const p = s.getParameters();
+      const isPc = this.deps.info().kind === 'windows';
       p.degradationPreference = 'maintain-resolution';
       if (p.encodings?.[0]) {
-        p.encodings[0].maxBitrate = 2_500_000;
-        p.encodings[0].maxFramerate = 24;
+        p.encodings[0].maxBitrate = isPc ? 6_000_000 : 3_500_000;
+        p.encodings[0].maxFramerate = isPc ? 60 : 30;
+        p.encodings[0].priority = 'high';
+        p.encodings[0].networkPriority = 'high';
       }
       await s.setParameters(p);
     } catch {}

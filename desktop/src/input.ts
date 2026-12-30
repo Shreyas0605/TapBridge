@@ -1,9 +1,16 @@
-import type { Command, PcKey } from '../../src/core/commands';
+import type { Command, MouseButton, PcKey } from '../../src/core/commands';
+import { CODE_TO_WIN, WinKeySpec } from '../../src/core/keys';
 
 /** Builds the exact bytes of Windows INPUT structures (64-bit layout, 40 bytes each). */
 const SIZE = 40;
 const MOVE = 0x0001, ABSOLUTE = 0x8000, WHEEL = 0x0800, HWHEEL = 0x1000;
-const BUTTON = { l: [0x0004, 0x0002], r: [0x0010, 0x0008] } as const; // [up, down]
+const MOUSEEVENTF_XDOWN = 0x0080, MOUSEEVENTF_XUP = 0x0100;
+const XBUTTON1 = 0x0001, XBUTTON2 = 0x0002;
+const BUTTON_FLAGS: Record<'l' | 'r' | 'm', readonly [number, number]> = {
+  l: [0x0004, 0x0002], // [up, down]
+  r: [0x0010, 0x0008],
+  m: [0x0040, 0x0020],
+};
 const KEYUP = 0x0002, UNICODE = 0x0004, EXTENDED = 0x0001;
 
 const VK = {
@@ -49,17 +56,34 @@ const chord = (keys: number[]) => [
   ...[...keys].reverse().map((k) => keyboard(k, 0, ext(k) | KEYUP)),
 ];
 
+function mouseButtonInput(b: MouseButton, d: 0 | 1): Buffer {
+  if (b === 'x1') return mouse(0, 0, XBUTTON1, d ? MOUSEEVENTF_XDOWN : MOUSEEVENTF_XUP);
+  if (b === 'x2') return mouse(0, 0, XBUTTON2, d ? MOUSEEVENTF_XDOWN : MOUSEEVENTF_XUP);
+  return mouse(0, 0, 0, BUTTON_FLAGS[b][d]);
+}
+
+function keySpecInput(spec: WinKeySpec, d: 0 | 1): Buffer {
+  const flags = (spec.ext ? EXTENDED : 0) | (d ? 0 : KEYUP);
+  return keyboard(spec.vk, spec.scan, flags);
+}
+
 export function toInputs(c: Command): Buffer[] {
   switch (c.c) {
     case 'm':
       return [mouse(Math.round(c.x * 65535), Math.round(c.y * 65535), 0, MOVE | ABSOLUTE)];
+    case 'mr':
+      return c.dx || c.dy ? [mouse(Math.round(c.dx), Math.round(c.dy), 0, MOVE)] : [];
     case 'b':
-      return [mouse(0, 0, 0, BUTTON[c.b][c.d])];
+      return [mouseButtonInput(c.b, c.d)];
     case 'w':
       return [
         ...(c.dy ? [mouse(0, 0, Math.round(c.dy), WHEEL)] : []),
         ...(c.dx ? [mouse(0, 0, Math.round(-c.dx), HWHEEL)] : []),
       ];
+    case 'key': {
+      const spec = CODE_TO_WIN[c.k];
+      return spec ? [keySpecInput(spec, c.d)] : [];
+    }
     case 'k':
       return c.k in CHORDS ? chord(CHORDS[c.k as PcKey]) : [];
     case 'enter':
@@ -80,21 +104,49 @@ export function toInputs(c: Command): Buffer[] {
 }
 
 let sendInput: ((n: number, p: Buffer, size: number) => number) | null = null;
+const heldKeys = new Map<string, WinKeySpec>();
+const heldButtons = new Set<MouseButton>();
 
-/** Returns how many events Windows accepted. */
-export function perform(c: Command): number {
-  if (process.platform !== 'win32') return 0;
+function sendRaw(list: Buffer[]): number {
+  if (process.platform !== 'win32' || !list.length) return 0;
   if (!sendInput) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const koffi = require('koffi');
     sendInput = koffi.load('user32.dll').func('unsigned int __stdcall SendInput(unsigned int n, void *inputs, int size)');
   }
-  const list = toInputs(c);
-  return list.length ? sendInput!(list.length, Buffer.concat(list), SIZE) : 0;
+  return sendInput!(list.length, Buffer.concat(list), SIZE);
 }
 
-/** Lets go of the mouse buttons, in case the line dropped in the middle of a drag. */
-export function releaseAll() {
-  perform({ c: 'b', b: 'l', d: 0 });
-  perform({ c: 'b', b: 'r', d: 0 });
+/** Returns how many events Windows accepted. */
+export function perform(c: Command): number {
+  if (c.c === 'release') return releaseAll();
+  if (c.c === 'key') {
+    const spec = CODE_TO_WIN[c.k];
+    if (spec) {
+      if (c.d) heldKeys.set(c.k, spec);
+      else heldKeys.delete(c.k);
+    }
+  } else if (c.c === 'b') {
+    if (c.d) heldButtons.add(c.b);
+    else heldButtons.delete(c.b);
+  }
+  return sendRaw(toInputs(c));
+}
+
+/** Releases all held mouse buttons and keyboard keys so nothing ever gets stuck down. */
+export function releaseAll(): number {
+  const list: Buffer[] = [];
+  for (const spec of [...heldKeys.values()].reverse()) {
+    list.push(keySpecInput(spec, 0));
+  }
+  heldKeys.clear();
+
+  // Always guarantee primary mouse buttons release even if state wasn't tracked locally.
+  const buttons = new Set<MouseButton>(['l', 'r', ...heldButtons]);
+  for (const b of buttons) {
+    list.push(mouseButtonInput(b, 0));
+  }
+  heldButtons.clear();
+
+  return sendRaw(list);
 }

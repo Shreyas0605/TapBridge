@@ -1,66 +1,71 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { BackHandler, GestureResponderEvent, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { BackHandler, GestureResponderEvent, Keyboard, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { PcKeyboard } from '../components/PcKeyboard';
 import { app } from '../state/app';
-import type { Command, PcKey } from '../core/commands';
+import type { Command } from '../core/commands';
 import { Finger, fit, follow, PhoneTouch, Trackpad } from '../core/touch';
+import { LiveTextDiff } from '../core/typing';
 import { Video, videoSource } from '../device/rtc';
 import { Icon, IconName } from '../ui/kit';
 import { C, S } from '../ui/theme';
-
-const PC_KEYS: { k: PcKey; label: string }[] = [
-  { k: 'win', label: 'Win' }, { k: 'esc', label: 'Esc' }, { k: 'tab', label: 'Tab' }, { k: 'alttab', label: 'Alt+Tab' },
-  { k: 'desktop', label: 'Desktop' }, { k: 'copy', label: 'Copy' }, { k: 'paste', label: 'Paste' }, { k: 'undo', label: 'Undo' },
-  { k: 'selectall', label: 'Select all' }, { k: 'delete', label: 'Delete' }, { k: 'up', label: '↑' }, { k: 'down', label: '↓' },
-  { k: 'left', label: '←' }, { k: 'right', label: '→' }, { k: 'closewin', label: 'Close window' }, { k: 'taskmgr', label: 'Task Manager' },
-];
 
 export function Viewer() {
   const s = app.session!;
   const i = useSafeAreaInsets();
   const t = app.t;
-  const [panel, setPanel] = useState<'none' | 'type' | 'keys'>('none');
+  const [panel, setPanel] = useState<'none' | 'type' | 'pcKeyboard'>('none');
   const [pointing, setPointing] = useState(false);
-  const pc = s.info?.kind === 'windows';
+  const pc = (s.info?.kind ?? app.helping?.kind) === 'windows';
   const send = (c: Command) => s.send(c);
+
+  // When controlling a PC, dismiss and keep the phone's own soft keyboard disabled.
+  useEffect(() => {
+    if (pc) {
+      Keyboard.dismiss();
+      if (panel === 'type') setPanel('pcKeyboard');
+    } else if (panel === 'pcKeyboard') {
+      setPanel('none');
+    }
+  }, [pc, panel]);
 
   useEffect(() => {
     // The helper's own Back button works as Back on the other phone.
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (pc && panel === 'pcKeyboard') {
+        setPanel('none');
+        return true;
+      }
       if (!pc) send({ c: 'k', k: 'back' });
       return true;
     });
     return () => b.remove();
-  }, [pc]);
+  }, [pc, panel]);
 
-  const toggle = (p: 'type' | 'keys') => {
-    if (panel === p) Keyboard.dismiss();
+  // Ensure any held keys release if the session view unmounts.
+  useEffect(() => {
+    return () => {
+      if (pc) s.send({ c: 'release' });
+    };
+  }, [pc, s]);
+
+  const toggle = (p: 'type' | 'pcKeyboard') => {
+    Keyboard.dismiss();
     setPanel(panel === p ? 'none' : p);
   };
 
-  return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#000', paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
+  const body = (
+    <View style={{ flex: 1, backgroundColor: '#000', paddingTop: i.top, paddingLeft: i.left, paddingRight: i.right }}>
       <Screen pointing={pointing} />
       {s.state === 'reconnecting' && <Note text={t('again')} />}
       {s.state === 'live' && s.info && !s.info.control && <Note text={t('noTap')} />}
-      {panel === 'type' && <Typing send={send} />}
-      {panel === 'keys' && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={{ flexGrow: 0, backgroundColor: C.card }} contentContainerStyle={{ gap: 8, padding: 8 }}>
-          {PC_KEYS.map(({ k, label }) => (
-            <Pressable key={k} accessibilityRole="button" onPress={() => send({ c: 'k', k })} style={({ pressed }) => ({ backgroundColor: pressed ? C.go : C.line, borderRadius: 10, minHeight: 44, minWidth: 48, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' })}>
-              <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
+      {!pc && panel === 'type' && <Typing send={send} />}
+      {pc && panel === 'pcKeyboard' && <PcKeyboard send={send} onClose={() => setPanel('none')} />}
       <View style={{ backgroundColor: C.bg, paddingBottom: Math.max(i.bottom, 6), paddingTop: 6 }}>
         <View style={{ flexDirection: 'row', width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 4 }}>
           {pc ? (
-            <>
-              <Tool icon="keys" label={t('kKeys')} on={panel === 'keys'} onPress={() => toggle('keys')} />
-              <Tool icon="type" label={t('kType')} on={panel === 'type'} onPress={() => toggle('type')} />
-            </>
+            <Tool icon="keys" label={t('kKeys')} on={panel === 'pcKeyboard'} onPress={() => toggle('pcKeyboard')} />
           ) : (
             <>
               <Tool icon="back" label={t('kBack')} onPress={() => send({ c: 'k', k: 'back' })} />
@@ -75,6 +80,14 @@ export function Viewer() {
           <Tool icon="close" label={t('kEnd')} stop onPress={() => app.leave()} />
         </View>
       </View>
+    </View>
+  );
+
+  // Only Android-to-Android typing uses the phone soft keyboard.
+  if (pc) return body;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#000' }}>
+      {body}
     </KeyboardAvoidingView>
   );
 }
@@ -101,9 +114,20 @@ const Note = ({ text }: { text: string }) => (
 function Typing({ send }: { send: (c: Command) => void }) {
   const t = app.t;
   const [v, setV] = useState('');
-  const go = () => {
-    if (v) send({ c: 'txt', v });
+  const diff = useMemo(() => new LiveTextDiff(send), [send]);
+
+  const onChange = (next: string) => {
+    setV(next);
+    diff.update(next);
+  };
+  const onEnter = () => {
+    send({ c: 'enter' });
     setV('');
+    diff.reset('');
+  };
+  const onClear = () => {
+    setV('');
+    diff.reset('');
   };
   const small = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
@@ -116,8 +140,11 @@ function Typing({ send }: { send: (c: Command) => void }) {
         autoFocus
         testID="typing"
         value={v}
-        onChangeText={setV}
-        onSubmitEditing={go}
+        onChangeText={onChange}
+        onKeyPress={(e) => {
+          if (e.nativeEvent.key === 'Backspace' && v.length === 0) send({ c: 'del' });
+        }}
+        onSubmitEditing={onEnter}
         submitBehavior="submit"
         returnKeyType="send"
         maxLength={4000}
@@ -127,10 +154,12 @@ function Typing({ send }: { send: (c: Command) => void }) {
         style={[S.input, { flex: 1, minWidth: 0, backgroundColor: C.bg, paddingVertical: 10, fontSize: 16 }]}
       />
       {small('del', 'Backspace', () => send({ c: 'del' }))}
-      {small('enter', 'Enter', () => send({ c: 'enter' }))}
-      <Pressable accessibilityRole="button" onPress={go} style={{ height: 46, paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.go, justifyContent: 'center' }}>
-        <Text style={{ color: C.onGo, fontWeight: '700', fontSize: 15 }}>{t('send')}</Text>
-      </Pressable>
+      {small('enter', 'Enter', onEnter)}
+      {v.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={onClear} style={{ height: 46, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.line, justifyContent: 'center' }}>
+          <Text style={{ color: C.text, fontWeight: '600', fontSize: 14 }}>{t('close')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -142,14 +171,29 @@ function Screen({ pointing }: { pointing: boolean }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const area = useRef<React.ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
+  const rafRef = useRef<number | null>(null);
   const info = s.info ?? { kind: 'android' as const, w: 9, h: 20, control: true };
   const pc = info.kind === 'windows';
   const base = view.w ? fit(view, info.w, info.h) : { w: 0, h: 0 };
   const size = useRef(base);
   size.current = base;
 
+  // Throttle only visual cursor re-renders to display vsync; network commands go immediately!
+  const scheduleRedraw = () => {
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      redraw();
+    });
+  };
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   const phone = useMemo(() => new PhoneTouch(() => size.current, (c) => s.send(c)), [s]);
-  const pad = useMemo(() => new Trackpad(() => size.current, (c) => s.send(c), redraw), [s]);
+  const pad = useMemo(() => new Trackpad(() => size.current, (c) => s.send(c), scheduleRedraw), [s]);
   const touch = pc ? pad : phone;
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopTimer = () => {

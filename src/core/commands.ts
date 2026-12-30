@@ -14,18 +14,54 @@ export const PC_KEYS = [
   'up', 'down', 'left', 'right', 'home', 'end', 'pgup', 'pgdn', 'delete', 'closewin',
   'f2', 'f5', 'f11',
 ] as const;
+export const MOUSE_BUTTONS = ['l', 'r', 'm', 'x1', 'x2'] as const;
+export const KEY_CODES = [
+  // Letters
+  'KeyA', 'KeyB', 'KeyC', 'KeyD', 'KeyE', 'KeyF', 'KeyG', 'KeyH', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'KeyM',
+  'KeyN', 'KeyO', 'KeyP', 'KeyQ', 'KeyR', 'KeyS', 'KeyT', 'KeyU', 'KeyV', 'KeyW', 'KeyX', 'KeyY', 'KeyZ',
+  // Digits
+  'Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
+  // Punctuation / symbols
+  'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash',
+  'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash',
+  // Editing / whitespace
+  'Escape', 'Tab', 'CapsLock', 'Space', 'Enter', 'Backspace',
+  'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown',
+  // Arrows
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  // Modifiers
+  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight',
+  'MetaLeft', 'MetaRight', 'ContextMenu',
+  // Function keys
+  'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12',
+  // Locks / system
+  'PrintScreen', 'ScrollLock', 'Pause', 'NumLock',
+  // Numpad
+  'Numpad0', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8', 'Numpad9',
+  'NumpadAdd', 'NumpadSubtract', 'NumpadMultiply', 'NumpadDivide', 'NumpadDecimal', 'NumpadEnter',
+] as const;
+
 export type PhoneKey = (typeof PHONE_KEYS)[number];
 export type PcKey = (typeof PC_KEYS)[number];
+export type MouseButton = (typeof MOUSE_BUTTONS)[number];
+export type KeyCode = (typeof KEY_CODES)[number];
+
+const KEY_CODE_SET = new Set<string>(KEY_CODES);
+const PHONE_PC_KEY_SET = new Set<string>([...PHONE_KEYS, ...PC_KEYS]);
+const MOUSE_BUTTON_SET = new Set<string>(MOUSE_BUTTONS);
 
 export type Command =
   | { c: 'g'; s: Stroke[] }
   | { c: 'k'; k: PhoneKey | PcKey }
+  | { c: 'key'; k: KeyCode; d: 0 | 1 }
+  | { c: 'release' }
   | { c: 'txt'; v: string }
   | { c: 'del' }
   | { c: 'enter' }
   | { c: 'point'; x: number; y: number }
   | { c: 'm'; x: number; y: number }
-  | { c: 'b'; b: 'l' | 'r'; d: 0 | 1 }
+  | { c: 'mr'; dx: number; dy: number }
+  | { c: 'b'; b: MouseButton; d: 0 | 1 }
   | { c: 'w'; dx: number; dy: number };
 
 export type Kind = 'android' | 'windows';
@@ -62,7 +98,13 @@ export function parseCommand(raw: unknown): Command | null {
       return { c: 'g', s };
     }
     case 'k':
-      return [...PHONE_KEYS, ...PC_KEYS].includes(r.k as any) ? { c: 'k', k: r.k as PhoneKey | PcKey } : null;
+      return PHONE_PC_KEY_SET.has(r.k as string) ? { c: 'k', k: r.k as PhoneKey | PcKey } : null;
+    case 'key':
+      return typeof r.k === 'string' && KEY_CODE_SET.has(r.k) && (r.d === 0 || r.d === 1)
+        ? { c: 'key', k: r.k as KeyCode, d: r.d }
+        : null;
+    case 'release':
+      return { c: 'release' };
     case 'txt':
       return typeof r.v === 'string' && r.v.length > 0 && r.v.length <= 4000 ? { c: 'txt', v: r.v } : null;
     case 'del':
@@ -75,8 +117,15 @@ export function parseCommand(raw: unknown): Command | null {
       const y = num(r.y, 0, 1);
       return x === null || y === null ? null : { c: r.c, x, y };
     }
+    case 'mr': {
+      const dx = num(r.dx, -2000, 2000);
+      const dy = num(r.dy, -2000, 2000);
+      return dx === null || dy === null ? null : { c: 'mr', dx, dy };
+    }
     case 'b':
-      return (r.b === 'l' || r.b === 'r') && (r.d === 0 || r.d === 1) ? { c: 'b', b: r.b, d: r.d } : null;
+      return typeof r.b === 'string' && MOUSE_BUTTON_SET.has(r.b) && (r.d === 0 || r.d === 1)
+        ? { c: 'b', b: r.b as MouseButton, d: r.d }
+        : null;
     case 'w': {
       const dx = num(r.dx, -2000, 2000);
       const dy = num(r.dy, -2000, 2000);

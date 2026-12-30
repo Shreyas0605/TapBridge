@@ -126,7 +126,6 @@ ${pause(20_000)}- tapOn: { point: "50%,50%" }
 - tapOn: "Type"
 - tapOn: { id: "typing" }
 - inputText: "namaste"
-- tapOn: "Send"
 ${pause(6_000)}- tapOn: "End"
 - extendedWaitUntil: { visible: "People I help", timeout: 20000 }
 `
